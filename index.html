@@ -1,0 +1,1208 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>合约加减仓算账</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --background: light-dark(#fff, #141414);
+      --surface: light-dark(#fff, #1d1d1d);
+      --quiet: light-dark(#f2f2f2, #303030);
+      --ink: light-dark(#181818, #f4f4f4);
+      --muted: light-dark(#595959, #b8b8b8);
+      --label: light-dark(#8a8a8a, #a8a8a8);
+      --border: light-dark(#dedede, #393939);
+      --accent: light-dark(#18723b, #75d392);
+      --grey-line: light-dark(#777, #aaa);
+      --red: light-dark(#e5484d, #e5484d);
+      --loss: var(--red);
+      --green: light-dark(#25a750, #25a750);
+      --red-bg: light-dark(#fdecec, #3b2122);
+      --green-bg: light-dark(#e8f6ec, #173522);
+    }
+    :root[data-theme="light"] { color-scheme: light; }
+    :root[data-theme="dark"] { color-scheme: dark; }
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--background);
+      color: var(--ink);
+      font: 16px/1.5 "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+    main { width: min(960px, calc(100% - 32px)); margin: 0 auto; padding: 30px 0 40px; }
+    header { padding: 0 2px 12px; border-bottom: 1px solid var(--border); }
+    header p, h1, h2, h3, p { margin: 0; }
+    header p { margin-top: 5px; color: var(--muted); }
+    h1 { font-size: 22px; line-height: 1.2; }
+    h2 { font-size: 21px; line-height: 1.3; }
+    h3 { font-size: 16px; }
+    section {
+      margin-top: 16px;
+      padding: 22px;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      background: var(--surface);
+    }
+    .heading { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 14px; }
+    .num, input { font-variant-numeric: tabular-nums; }
+    .num { white-space: nowrap; }
+    small { font-size: 13px; }
+    .quote-heading, .quote-controls, .position-heading, .position-tags {
+      display: flex; justify-content: space-between; align-items: center; gap: 6px 10px;
+    }
+    .quote-price { font-size: 28px; font-weight: 700; line-height: 1.2; }
+    .quote-controls { flex-wrap: wrap; margin-top: 4px; }
+    .quote-status { font-size: 13px; }
+    .quote-status[data-indicator]::before {
+      content: ""; display: inline-block; width: 7px; height: 7px;
+      border-radius: 50%; background: var(--label); margin-right: 6px; vertical-align: 1px;
+    }
+    .quote-status[data-indicator="live"]::before { background: var(--green); }
+    .price-switch { display: flex; align-items: center; gap: 7px; min-height: 44px; color: var(--ink); position: relative; cursor: pointer; }
+    .price-switch input { position: absolute; right: 0; width: 38px; opacity: 0; }
+    .switch-track { width: 38px; height: 22px; border-radius: 999px; background: var(--label); padding: 3px; }
+    .switch-track::before { content: ""; display: block; width: 16px; height: 16px; border-radius: 50%; background: var(--surface); }
+    .price-switch input:checked + .switch-track { background: var(--green); }
+    .price-switch input:checked + .switch-track::before { transform: translateX(16px); }
+    .price-switch input:disabled + .switch-track { background: var(--label); opacity: .65; }
+    .price-switch input:focus-visible + .switch-track { outline: 2px solid var(--accent); outline-offset: 2px; }
+    #price-editor { max-width: 240px; }
+    .position-heading h2 { font-size: 17px; }
+    .position-heading, .position-tags { margin-bottom: 7px; }
+    .tag-list { display: flex; gap: 4px; }
+    .tag { border-radius: 5px; background: var(--quiet); padding: 2px 5px; font-size: 13px; white-space: nowrap; }
+    .tag-short { background: var(--red-bg); color: var(--red); }
+    .tag-long { background: var(--green-bg); color: var(--green); }
+    .metric-label {
+      color: var(--label); font-size: 13px; text-decoration: underline dashed;
+      text-underline-offset: 3px; text-decoration-thickness: 1px;
+    }
+    .position-profit { text-align: right; font-size: 15px; }
+    .gain { color: var(--green); }
+    .metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 6px; margin: 14px 0 0; }
+    .metrics > div { min-width: 0; }
+    .metrics > div:nth-child(3n) { text-align: right; }
+    .metrics dd { margin: 3px 0 0; font-weight: 600; }
+    .metrics dt { overflow-wrap: anywhere; }
+    .position-actions { justify-content: space-between; }
+    .position-actions button { flex: 1; padding-inline: 5px; }
+    .position[data-empty] .position-actions button { flex: none; }
+    .editor-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; gap: 8px; }
+    .editor-fields button { justify-self: start; }
+    .editor-fields, .balance-editor { margin-top: 10px; }
+    .balance-editor { max-width: 240px; }
+    .settings { border-top: 1px solid var(--border); margin-top: 14px; }
+    .settings summary { line-height: 44px; cursor: pointer; font-weight: 600; }
+    .settings .editor-fields { margin: 0 0 4px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .account-hint { margin-top: 12px; color: var(--muted); font-size: 13px; }
+    label { display: grid; min-width: 0; gap: 4px; font-size: 13px; color: var(--muted); }
+    input, select, button {
+      min-height: 44px;
+      margin: 0;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--surface);
+      color: var(--ink);
+    }
+    input, select { width: 100%; min-width: 0; padding: 7px 8px; font-size: 16px; }
+    input { text-align: right; }
+    input::placeholder { color: var(--muted); opacity: 1; }
+    input:disabled { background: var(--quiet); }
+    input[aria-invalid="true"] { border-color: var(--red); }
+    select, button { font-family: inherit; }
+    button { padding: 7px 12px; font-size: 14px; line-height: 1.3; cursor: pointer; background: var(--quiet); border-color: var(--quiet); border-radius: 999px; }
+    button:hover { border-color: var(--accent); }
+    :is(button, input, select):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .primary { font-weight: 700; }
+    .examples { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+    .examples button { background: var(--quiet); }
+    .plan-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+    .step {
+      display: grid;
+      grid-template-columns: 65px repeat(3, minmax(0, 1fr)) auto;
+      gap: 8px;
+      align-items: end;
+      padding: 8px 10px 10px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+    .step strong { align-self: center; font-size: 14px; }
+    .actions { display: flex; gap: 8px; margin-top: 12px; }
+    button:disabled { color: var(--muted); background: var(--quiet); border-color: var(--border); cursor: default; }
+    .saved-form { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .saved-form input { flex: 1 1 230px; text-align: left; }
+    .saved-info { color: var(--muted); font-size: 13px; }
+    .saved-info.loss { color: var(--loss); }
+    .saved-opened { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0; }
+    #saved-opened-name, .saved-card h3 { overflow-wrap: anywhere; }
+    .saved-list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
+    .saved-card {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px 14px;
+      padding: 10px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+    .saved-card > div:first-child { flex: 1 1 225px; min-width: 0; }
+    .saved-card[data-active] { border-color: var(--accent); }
+    .saved-card-controls { display: flex; flex-wrap: wrap; gap: 8px; }
+    .saved-card-controls .loss { border-color: var(--red); background: var(--red-bg); }
+    .saved-card-summary { font-size: 14px; }
+    #saved-empty, #saved-expand { margin-top: 12px; }
+    .notice { margin-top: 8px; font-size: 13px; }
+    .loss { color: var(--loss); }
+    .summary-line { font-weight: 700; font-size: clamp(19px, 4.5vw, 28px); line-height: 1.35; margin-bottom: 12px; }
+    .summary-line .num { display: inline-block; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 9px 6px; border-bottom: 1px solid var(--border); text-align: left; }
+    th { color: var(--muted); font-weight: 600; }
+    th.right, td.right { text-align: right; }
+    .failed td { background: var(--red-bg); color: var(--loss); }
+    .failed td:first-child { border-left: 3px solid var(--red); }
+    .result-status { font-weight: 700; }
+    .empty { color: var(--muted); font-size: 14px; }
+    .legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 9px; font-size: 13px; color: var(--muted); }
+    .legend span::before {
+      display: inline-block;
+      width: 16px;
+      height: 3px;
+      margin-right: 6px;
+      vertical-align: middle;
+      background: var(--grey-line);
+      content: "";
+    }
+    .legend span + span::before { background: var(--accent); }
+    #chart { margin: 6px 0 10px; }
+    #chart svg { display: block; width: 100%; }
+    #chart text { fill: var(--muted); font-size: 13px; }
+    .grid-line { stroke: var(--border); }
+    .chart-line { stroke-width: 2.5; stroke-linecap: round; }
+    .start-line { stroke: var(--grey-line); }
+    .end-line { stroke: var(--accent); }
+    .chart-dot { fill: var(--red); }
+    #chart .chart-label { fill: var(--loss); paint-order: stroke; stroke: var(--surface); stroke-width: 4; stroke-linejoin: round; }
+    .price-tables { display: grid; grid-template-columns: 1.42fr 1fr; gap: 0; }
+    .price-tables table + table :is(th, td):first-child { display: none; }
+    .price-tables :is(th, td) { text-align: right; }
+    .price-tables :is(th, td):first-child { text-align: left; }
+    footer { color: var(--muted); font-size: 13px; margin: 20px 0 0; }
+    footer ul { padding-left: 20px; margin: 7px 0 0; }
+    footer li + li { margin-top: 4px; }
+    [hidden] { display: none !important; }
+    @media (max-width: 760px) {
+      .results thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+      .results, .results tbody { display: block; }
+      .results tbody { display: grid; gap: 8px; }
+      .results tr {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        overflow: hidden;
+      }
+      .results td { display: grid; justify-items: end; gap: 1px; padding: 6px 9px; border: 0; text-align: right; }
+      .results td::before { content: attr(data-label); justify-self: start; color: var(--muted); font-size: 13px; }
+      .results td:nth-child(3), .results td:last-child, .results .result-status { grid-column: 1 / -1; }
+      .results .result-status { justify-items: start; text-align: left; }
+      .results tr.failed { border-left: 3px solid var(--red); background: var(--red-bg); }
+      .results .failed td:first-child { border-left: 0; }
+      .results .liquidation small { display: inline; }
+    }
+    @media (max-width: 540px) {
+      main { padding-top: 23px; }
+      header { margin-bottom: 16px; }
+      section { padding: 12px; margin-top: 12px; }
+      .heading { margin-bottom: 10px; }
+      .heading button { padding-inline: 8px; }
+      h2 { font-size: 19px; }
+      .examples button { flex: 1 1 auto; padding-inline: 8px; }
+      .step { grid-template-columns: 1fr .95fr 1.25fr; padding: 6px 8px 8px; gap: 4px; }
+      .step strong { grid-column: 1 / 3; }
+      .step button { grid-column: 3; grid-row: 1; justify-self: end; }
+      .step select { padding-inline: 4px; }
+      .step input { padding-inline: 4px; }
+      .step input::placeholder { font-size: 13px; }
+      .saved-form button { flex-grow: 1; }
+      .price-tables { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+      .price-tables table + table :is(th, td):first-child { display: table-cell; }
+      .price-tables :is(th, td) { padding-inline: 3px; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div class="quote-heading">
+        <h1>ETHUSDT 永续</h1>
+        <output class="quote-price num" id="quote-price" aria-label="标记价格">—</output>
+      </div>
+      <div class="quote-controls">
+        <p class="quote-status" id="quote-status" role="status"></p>
+        <label class="price-switch">手动填价格 <input id="manual-toggle" type="checkbox" role="switch"><span class="switch-track" aria-hidden="true"></span></label>
+      </div>
+      <div id="price-editor" hidden></div>
+    </header>
+    <div id="positions"></div>
+    <p class="account-hint" id="account-hint" hidden>先点改仓位和改余额，把你的仓位填进去</p>
+    <section aria-labelledby="account-title">
+      <div class="heading">
+        <h2 id="account-title">USDT</h2>
+        <button id="edit-balance" type="button" aria-controls="balance-editor" aria-expanded="false">改余额</button>
+      </div>
+      <dl class="metrics" id="account-metrics"></dl>
+      <div class="balance-editor" id="balance-editor" hidden></div>
+      <details class="settings" id="settings">
+        <summary>计算设置</summary>
+        <div class="editor-fields" id="settings-fields"></div>
+      </details>
+      <button id="restore" type="button" hidden>恢复截图里的仓位</button>
+      <p class="notice loss" id="start-error" hidden></p>
+    </section>
+    <section aria-labelledby="plan-title">
+      <div class="heading"><h2 id="plan-title">计划步骤</h2></div>
+      <div class="examples" id="examples" hidden>
+        <button type="button" data-example="0">跌到一半先平一半空</button>
+        <button type="button" data-example="1">空单拿到 1000 再翻多</button>
+        <button type="button" data-example="2">加空后先涨</button>
+      </div>
+      <ol class="plan-list" id="plan"></ol>
+      <div class="actions">
+        <button class="primary" type="button" id="add">加一步</button>
+        <button type="button" id="clear">清空</button>
+      </div>
+      <p class="notice loss" id="plan-error" hidden></p>
+    </section>
+    <section aria-labelledby="saved-title">
+      <div class="heading"><h2 id="saved-title">保存的计划</h2></div>
+      <p class="saved-info" id="saved-status" role="status"></p>
+      <div class="saved-opened" id="saved-opened" hidden>
+        <p id="saved-opened-name" role="status"></p>
+        <button type="button" id="saved-live">改用实时价格</button>
+        <button type="button" id="saved-undo">撤销</button>
+      </div>
+      <form class="saved-form" id="saved-form">
+        <input id="saved-name" type="text" aria-label="计划名字" placeholder="给这套计划起个名字，可不填" autocomplete="off">
+        <button class="primary" type="submit" id="saved-submit">保存这套计划</button>
+      </form>
+      <p class="notice loss" id="saved-invalid" hidden></p>
+      <p class="empty" id="saved-empty" hidden>还没有保存过计划。</p>
+      <ul class="saved-list" id="saved-list"></ul>
+      <button type="button" id="saved-expand" aria-controls="saved-list" aria-expanded="false" hidden></button>
+    </section>
+    <section aria-labelledby="result-title">
+      <div class="heading"><h2 id="result-title">每一步的结果</h2></div>
+      <p class="summary-line" id="result-summary" aria-live="polite"></p>
+      <p class="empty" id="result-empty" hidden>还没有计划步骤。</p>
+      <table class="results" id="results" aria-labelledby="result-title">
+        <thead><tr>
+          <th scope="col">步骤</th><th scope="col" class="right">价格</th><th scope="col">操作</th>
+          <th scope="col" class="right">多单</th><th scope="col" class="right">空单</th>
+          <th scope="col" class="right">净持仓</th><th scope="col" class="right">余额</th>
+          <th scope="col" class="right">权益</th><th scope="col" class="right">强平价</th>
+        </tr></thead>
+        <tbody></tbody>
+      </table>
+    </section>
+    <section aria-labelledby="chart-title">
+      <h2 id="chart-title">权益随价格变化</h2>
+      <div class="legend"><span>起点状态</span><span id="end-legend">计划走完后</span></div>
+      <p class="notice loss" id="chart-note" hidden></p>
+      <div id="chart"></div>
+      <h3>各测试价下的权益</h3>
+      <div class="price-tables" id="price-tables"></div>
+    </section>
+    <footer>
+      <h3>计算说明</h3>
+      <ul>
+        <li>只算账，不是投资建议。实际以交易软件显示为准。</li>
+        <li>维持保证金率按 0.5%、按多空里较大的一边算，是用交易软件显示的强平价 163.53 反推的。仓位变大后交易软件会提高这个比例，真实强平价会比这里算的更近。</li>
+        <li>手续费按吃单 0.05% 扣。没算资金费。</li>
+        <li>"余额"里含已经平仓拿到的盈亏，"权益"才是现在全部平掉后手里的钱。</li>
+        <li>保存的计划只存起点和步骤，打开时按现在的算法重新计算。</li>
+        <li>价格用的是交易软件公开的标记价格；连不上时请手填。</li>
+      </ul>
+    </footer>
+  </main>
+  <script src="config.js"></script>
+  <script src="calc.js"></script>
+  <script src="plans.js"></script>
+  <script src="live.js"></script>
+  <script>
+    'use strict';
+    const byId = (id) => document.getElementById(id);
+    const config = window.APP_CONFIG;
+    const defaults = config.defaults ?? {
+      balance: '', longQty: '', longAvg: '', shortQty: '', shortAvg: '', price: '', fee: '0.05', margin: '0.5',
+    };
+    const positionFields = [['short', '空'], ['long', '多']];
+    const operations = { addLong: '加多', closeLong: '平多', addShort: '加空', closeShort: '平空', price: '只看价格' };
+    const examples = [
+      [['1591.51', 'addShort', '2'], ['1300', 'closeShort', '2.959'], ['1000', 'closeShort', ''], ['1000', 'addLong', '2']],
+      [['1591.51', 'addShort', '2'], ['1000', 'closeShort', ''], ['1000', 'addLong', '2']],
+      [['1591.51', 'addShort', '2'], ['1900', 'price', '']],
+    ];
+    const storageKey = 'eth-position-calculator';
+    const makeExample = (index) => examples[index].map(([price, operation, quantity]) => ({ price, operation, quantity }));
+    let account = { ...defaults, leverage: '100' };
+    let steps = config.examples ? makeExample(0) : [];
+    let manualPrice = false;
+    try {
+      const saved = JSON.parse(localStorage.getItem(storageKey));
+      if (saved?.account && Object.keys(defaults).every((key) => typeof saved.account[key] === 'string')) {
+        account = {
+          ...Object.fromEntries(Object.keys(defaults).map((key) => [key, saved.account[key]])),
+          leverage: typeof saved.account.leverage === 'string' ? saved.account.leverage : '100',
+        };
+      }
+      if (Array.isArray(saved?.steps) && saved.steps.every((step) => step && Object.hasOwn(operations, step.operation)
+        && typeof step.price === 'string' && typeof step.quantity === 'string')) {
+        steps = saved.steps;
+      }
+      manualPrice = saved?.manualPrice === true;
+    } catch {}
+
+    const plan = byId('plan');
+    const chart = byId('chart');
+    const startInputs = {};
+    const positionCards = {};
+    let feedStatus = 'connecting';
+    let livePrice = null;
+    let receivedAt = 0;
+    let lastUpdate = -Infinity;
+    let priceUpdateTimer;
+    let chartData = null;
+    const number = (value, digits = 2) => new Intl.NumberFormat('zh-CN', {
+      useGrouping: true, minimumFractionDigits: digits, maximumFractionDigits: digits,
+    }).format(value === 0 ? 0 : value);
+    const netText = (value) => Math.abs(value) < 1e-12
+      ? '无净持仓' : (value > 0 ? '净多 ' : '净空 ') + number(Math.abs(value), 3);
+    const isClose = (operation) => operation === 'closeLong' || operation === 'closeShort';
+    const inputNumber = (raw) => /^-?(?:\d+(?:\.\d*)?|\.\d+)$/.test(raw.trim()) ? Number(raw) : NaN;
+
+    function save() {
+      try { localStorage.setItem(storageKey, JSON.stringify({ account, steps, manualPrice })); } catch {}
+    }
+
+    function field(label, control) {
+      const wrapper = document.createElement('label');
+      wrapper.append(label, control);
+      return wrapper;
+    }
+
+    function decimalInput(value) {
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.inputMode = 'decimal';
+      input.autocomplete = 'off';
+      input.value = value;
+      return input;
+    }
+
+    function fillStart() {
+      for (const [key, input] of Object.entries(startInputs)) input.value = account[key];
+    }
+
+    function accountField(container, key, label) {
+      const input = decimalInput(account[key]);
+      startInputs[key] = input;
+      input.id = 'field-' + key;
+      input.addEventListener('input', () => {
+        account[key] = input.value;
+        if (key === 'price') {
+          byId('saved-price-note')?.remove();
+          save();
+          clearActivePlan();
+          updateSaveButton();
+          queuePriceUpdate();
+        } else {
+          update();
+        }
+      });
+      container.append(field(label, input));
+    }
+
+    function toggleEditor(button, editor, input) {
+      editor.hidden = !editor.hidden;
+      button.setAttribute('aria-expanded', String(!editor.hidden));
+      if (!editor.hidden) input.focus();
+    }
+
+    function metric(label, key) {
+      return '<div><dt class="metric-label">' + label + '</dt><dd class="num" data-value="' + key + '">—</dd></div>';
+    }
+
+    for (const [side, label] of positionFields) {
+      const card = document.createElement('section');
+      card.className = 'position';
+      card.setAttribute('aria-label', label + '单仓位');
+      card.innerHTML = '<div class="position-body">'
+        + '<div class="position-heading"><h2>ETHUSDT 永续</h2><span class="metric-label">收益额 (USDT)</span></div>'
+        + '<div class="position-tags"><div class="tag-list"><span class="tag tag-' + side + '">' + label
+        + '</span><span class="tag">全仓</span><span class="tag num" data-value="leverage"></span></div>'
+        + '<strong class="position-profit num" data-value="profit">—</strong></div>'
+        + '<dl class="metrics">' + metric('持仓量 (ETH)', 'quantity') + metric('保证金 (USDT)', 'margin')
+        + metric('维持保证金率', 'marginRatio') + metric('开仓均价', 'average') + metric('标记价格', 'mark')
+        + metric('预估强平价', 'liquidation') + '</dl></div>'
+        + '<h2 class="position-empty" hidden>没有' + label + '单</h2>'
+        + '<div class="actions position-actions"><button type="button" aria-expanded="false">改仓位</button>'
+        + '<button type="button">计划加仓</button><button type="button">计划平仓</button></div>'
+        + '<div class="editor-fields" id="edit-' + side + '" hidden></div>';
+      const editor = card.querySelector('.editor-fields');
+      const [edit, add, close] = card.querySelectorAll('button');
+      edit.setAttribute('aria-controls', editor.id);
+      accountField(editor, side + 'Qty', '数量');
+      accountField(editor, side + 'Avg', '均价');
+      const done = document.createElement('button');
+      done.type = 'button';
+      done.textContent = '好了';
+      editor.append(done);
+      edit.addEventListener('click', () => toggleEditor(edit, editor, startInputs[side + 'Qty']));
+      done.addEventListener('click', () => {
+        toggleEditor(edit, editor, startInputs[side + 'Qty']);
+        edit.focus();
+      });
+      const suffix = side === 'short' ? 'Short' : 'Long';
+      add.addEventListener('click', () => addStep('add' + suffix, true));
+      close.addEventListener('click', () => addStep('close' + suffix, true));
+      positionCards[side] = {
+        card, add, close, editor, edit,
+        body: card.querySelector('.position-body'),
+        empty: card.querySelector('.position-empty'),
+      };
+      byId('positions').append(card);
+    }
+
+    const accountMetrics = byId('account-metrics');
+    accountMetrics.innerHTML = metric('币种权益', 'equity') + metric('占用', 'occupied')
+      + metric('可用', 'available') + metric('浮动收益', 'floatingProfit') + metric('维持保证金率', 'marginRatio')
+      + metric('当前杠杆', 'currentLeverage') + metric('余额', 'balance');
+    accountField(byId('price-editor'), 'price', '标记价格');
+    accountField(byId('balance-editor'), 'balance', '余额');
+    accountField(byId('settings-fields'), 'leverage', '杠杆');
+    accountField(byId('settings-fields'), 'fee', '手续费率（%）');
+    accountField(byId('settings-fields'), 'margin', '维持保证金率（%）');
+    byId('edit-balance').addEventListener('click', (event) => {
+      toggleEditor(event.currentTarget, byId('balance-editor'), startInputs.balance);
+    });
+
+    function renderPlan() {
+      plan.replaceChildren();
+      steps.forEach((step, index) => {
+        const row = document.createElement('li');
+        row.className = 'step';
+        const title = document.createElement('strong');
+        title.textContent = '第 ' + (index + 1) + ' 步';
+        const price = decimalInput(step.price);
+        price.dataset.field = 'price';
+        price.placeholder = '留空＝现价';
+        const operation = document.createElement('select');
+        for (const [key, label] of Object.entries(operations)) operation.add(new Option(label, key));
+        operation.value = step.operation;
+        const quantity = decimalInput(step.quantity);
+        quantity.dataset.field = 'quantity';
+        const refreshQuantity = () => {
+          quantity.placeholder = isClose(step.operation) ? '留空＝全部' : '';
+          quantity.disabled = step.operation === 'price';
+        };
+        refreshQuantity();
+        price.addEventListener('input', () => { step.price = price.value; update(); });
+        quantity.addEventListener('input', () => { step.quantity = quantity.value; update(); });
+        operation.addEventListener('change', () => {
+          step.operation = operation.value;
+          refreshQuantity();
+          update();
+        });
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.textContent = '删除';
+        remove.setAttribute('aria-label', '删除第 ' + (index + 1) + ' 步');
+        remove.addEventListener('click', () => {
+          steps.splice(index, 1);
+          renderPlan();
+          update();
+          (plan.children[Math.min(index, steps.length - 1)]?.querySelector('button') || byId('add')).focus();
+        });
+        row.append(title, field('价格', price), field('操作', operation), field('数量', quantity), remove);
+        plan.append(row);
+      });
+    }
+
+    function notice(id, message) {
+      const element = byId(id);
+      element.hidden = !message;
+      element.textContent = message;
+    }
+
+    function readAccount(source, markInputs = true) {
+      const values = {};
+      let valid = true;
+      for (const key of Object.keys(startInputs)) {
+        const raw = source[key] ?? '100';
+        const blankQuantity = key.endsWith('Qty') && !raw.trim();
+        const blankAverage = key.endsWith('Avg') && values[key.replace('Avg', 'Qty')] === 0 && !raw.trim();
+        const value = blankQuantity || blankAverage ? 0 : inputNumber(raw);
+        const acceptsZero = !['price', 'leverage', 'longAvg', 'shortAvg'].includes(key)
+          || (key.endsWith('Avg') && values[key.replace('Avg', 'Qty')] === 0);
+        const ok = Number.isFinite(value) && (key === 'balance' || (acceptsZero ? value >= 0 : value > 0));
+        const missing = !raw.trim() && ['price', 'balance'].includes(key);
+        if (markInputs) startInputs[key].setAttribute('aria-invalid', String(!ok && !missing));
+        values[key] = value;
+        valid &&= ok;
+      }
+      return valid ? values : null;
+    }
+
+    function readPlan(source, startPrice, markInputs = true) {
+      let firstInvalid = -1;
+      const parsed = source.map(({ price, operation, quantity }, index) => {
+        const parsedPrice = price.trim() ? inputNumber(price) : startPrice;
+        const parsedQuantity = operation === 'price' || (isClose(operation) && !quantity.trim())
+          ? null : inputNumber(quantity);
+        const validPrice = Number.isFinite(parsedPrice) && parsedPrice > 0;
+        const validQuantity = parsedQuantity === null || (Number.isFinite(parsedQuantity) && parsedQuantity > 0);
+        if (markInputs) {
+          const row = plan.children[index];
+          row.querySelector('[data-field="price"]').setAttribute('aria-invalid', String(!validPrice && Boolean(price.trim())));
+          row.querySelector('[data-field="quantity"]').setAttribute('aria-invalid', String(!validQuantity));
+        }
+        if ((!validPrice || !validQuantity) && firstInvalid < 0) firstInvalid = index;
+        return { price: parsedPrice, operation, quantity: parsedQuantity };
+      });
+      return { parsed, firstInvalid };
+    }
+
+    function liquidationParts(current) {
+      if (current.liquidation === null) return ['无', ''];
+      const difference = current.liquidation - current.price;
+      const direction = difference < 0 ? '下方' : difference > 0 ? '上方' : '当前价';
+      return [direction + ' ' + number(current.liquidation),
+        '离当前价 ' + number(Math.abs(difference) / current.price * 100) + '%'];
+    }
+
+    function setMetric(container, key, text, polarity = 0) {
+      const element = container.querySelector('[data-value="' + key + '"]');
+      element.textContent = text;
+      element.classList.toggle('loss', polarity < 0);
+      element.classList.toggle('gain', polarity > 0);
+    }
+
+    function metricNumber(value, suffix = '', digits = 2) {
+      return Number.isFinite(value) ? number(value, digits) + suffix : '—';
+    }
+
+    function renderAccount(values, mark) {
+      const view = values ? Calc.accountView(values, mark, {
+        leverage: values.leverage, maintenanceRate: values.margin / 100,
+      }) : null;
+      const marginRatio = metricNumber(view?.marginRatio, '%');
+      for (const [side] of positionFields) {
+        const { card, body, empty, add, close } = positionCards[side];
+        const quantity = inputNumber(account[side + 'Qty']);
+        const hasPosition = quantity > 0;
+        card.toggleAttribute('data-empty', !hasPosition);
+        body.hidden = add.hidden = close.hidden = !hasPosition;
+        empty.hidden = hasPosition;
+        if (!hasPosition) continue;
+        const position = view?.[side];
+        setMetric(card, 'leverage', metricNumber(inputNumber(account.leverage), 'x', 0));
+        setMetric(card, 'quantity', metricNumber(quantity, '', 3).replace(/0+$/, '').replace(/\.$/, ''));
+        setMetric(card, 'average', metricNumber(inputNumber(account[side + 'Avg'])));
+        setMetric(card, 'mark', metricNumber(mark));
+        setMetric(card, 'margin', metricNumber(position?.margin));
+        setMetric(card, 'marginRatio', marginRatio);
+        setMetric(card, 'liquidation', metricNumber(view?.liquidation));
+        const profit = position ? metricNumber(position.profit) + ' (' + metricNumber(position.returnRate, '%') + ')' : '—';
+        setMetric(card, 'profit', profit, position?.profit);
+      }
+      for (const key of ['equity', 'occupied', 'available', 'floatingProfit']) {
+        const value = view?.[key];
+        setMetric(accountMetrics, key, metricNumber(value), key === 'floatingProfit' ? value : Math.min(value, 0));
+      }
+      setMetric(accountMetrics, 'balance', metricNumber(inputNumber(account.balance)));
+      setMetric(accountMetrics, 'marginRatio', marginRatio);
+      setMetric(accountMetrics, 'currentLeverage', metricNumber(view?.currentLeverage, 'x'));
+      byId('account-hint').hidden = Boolean(config.defaults) || Boolean(account.balance.trim())
+        || positionFields.some(([side]) => inputNumber(account[side + 'Qty']) > 0);
+    }
+
+    function resultCell(row, label, value, classes = '') {
+      const cell = row.insertCell();
+      cell.dataset.label = label;
+      cell.className = classes;
+      cell.textContent = value;
+      return cell;
+    }
+
+    function positionText(quantity, average) {
+      return quantity ? number(quantity, 3) + ' @ ' + number(average) : number(0, 3);
+    }
+
+    function renderResults(run, pending, parsed) {
+      const table = byId('results');
+      const body = table.tBodies[0];
+      body.replaceChildren();
+      const rows = run?.results || [];
+      const showStopped = run?.failedAt != null;
+      const rowCount = showStopped ? steps.length : rows.length;
+      table.hidden = rowCount === 0;
+      byId('result-empty').hidden = rowCount > 0 || steps.length > 0;
+      const summary = byId('result-summary');
+      summary.textContent = '';
+      if (run) {
+        const start = document.createElement('span');
+        start.className = 'num';
+        start.textContent = number(run.start.equity);
+        const end = document.createElement('span');
+        end.className = showStopped ? 'loss num' : 'num';
+        end.textContent = run.failedAt === 0 ? '起点已爆仓'
+          : showStopped ? '第 ' + run.failedAt + ' 步爆仓'
+          : pending ? '计划未填完' : number(run.finalEquity);
+        summary.append('起点权益 ', start, ' → ', end);
+      }
+      for (let index = 0; index < rowCount; index++) {
+        const result = rows[index] || { status: 'stopped', equity: 0 };
+        const step = parsed[index];
+        const row = body.insertRow();
+        resultCell(row, '步骤', '第 ' + (index + 1) + ' 步');
+        resultCell(row, '价格', Number.isFinite(step.price) && step.price > 0 ? number(step.price) : '—', 'num right');
+        resultCell(row, '操作', operations[step.operation]);
+        if (result.status !== 'ok') {
+          row.className = 'failed';
+          const message = result.status === 'liquidated' ? '在 ' + number(result.at) + ' 爆仓' : '已爆仓';
+          resultCell(row, '状态', message + ' · 权益 ' + number(result.equity), 'result-status').colSpan = 6;
+          continue;
+        }
+        const { state, net, equity } = result;
+        resultCell(row, '多单', positionText(state.longQty, state.longAvg), 'num right');
+        resultCell(row, '空单', positionText(state.shortQty, state.shortAvg), 'num right');
+        resultCell(row, '净持仓', netText(net), 'num right');
+        resultCell(row, '余额', number(state.balance), 'num right' + (state.balance < 0 ? ' loss' : ''));
+        resultCell(row, '权益', number(equity), 'num right' + (equity < 0 ? ' loss' : ''));
+        const [price, distance] = liquidationParts(result);
+        const cell = resultCell(row, '强平价', price, 'num right liquidation');
+        if (distance) {
+          const detail = document.createElement('small');
+          detail.textContent = distance;
+          cell.append(document.createElement('br'), detail);
+        }
+      }
+    }
+
+    const testPrices = [800, 1000, 1200, 1400, 1600, 1800, 2000];
+
+    function renderPriceTables(start, end, margin, failed) {
+      const container = byId('price-tables');
+      container.replaceChildren();
+      for (const prices of [testPrices.slice(0, 4), testPrices.slice(4)]) {
+        const table = document.createElement('table');
+        table.setAttribute('aria-label', '测试价 ' + prices[0] + ' 至 ' + prices.at(-1));
+        function heading(row, label, scope) {
+          const cell = document.createElement('th');
+          cell.scope = scope;
+          cell.textContent = label;
+          row.append(cell);
+        }
+        const header = table.createTHead().insertRow();
+        heading(header, '价格', 'col');
+        for (const price of prices) heading(header, number(price, 0), 'col');
+        const body = table.createTBody();
+        for (const [name, state, alreadyFailed] of [['起点', start, false], ['计划后', end, failed]]) {
+          const row = body.insertRow();
+          heading(row, name, 'row');
+          for (const price of prices) {
+            const cell = row.insertCell();
+            const value = state ? Calc.atPrice(state, price, margin) : null;
+            const liquidated = alreadyFailed || value?.liquidated;
+            cell.className = liquidated ? 'num loss' : 'num';
+            cell.textContent = liquidated ? '爆仓' : value ? number(value.equity) : '—';
+          }
+        }
+        container.append(table);
+      }
+    }
+
+    function visibleLine(current, className) {
+      if (!current || current.liquidated) return null;
+      const { liquidation, price, state, net } = current;
+      let low = 500;
+      let high = 2500;
+      if (liquidation !== null) {
+        if (liquidation < price) low = Math.max(low, liquidation);
+        else high = Math.min(high, liquidation);
+      }
+      if (low > high) return null;
+      const leftValue = Calc.equity(state, low);
+      const rightValue = Calc.equity(state, high);
+      if (!Number.isFinite(leftValue) || !Number.isFinite(rightValue) || Math.max(leftValue, rightValue) < 0) return null;
+      if (leftValue < 0) low -= leftValue / net;
+      if (rightValue < 0) high -= rightValue / net;
+      const marker = liquidation !== null && liquidation >= low && liquidation <= high
+        ? { price: liquidation, value: Math.max(0, Calc.equity(state, liquidation)) } : null;
+      return {
+        className, low, high,
+        left: Math.max(0, Calc.equity(state, low)), right: Math.max(0, Calc.equity(state, high)), marker,
+      };
+    }
+
+    function svgElement(name, attrs, value) {
+      const element = document.createElementNS('http://www.w3.org/2000/svg', name);
+      for (const [key, attr] of Object.entries(attrs)) element.setAttribute(key, attr);
+      if (value !== undefined) element.textContent = value;
+      return element;
+    }
+
+    function drawChart() {
+      if (!chartData) {
+        chart.replaceChildren();
+        return;
+      }
+      const width = Math.floor(chart.getBoundingClientRect().width);
+      if (width < 120) return;
+      const mobile = width < 490;
+      const height = mobile ? 218 : 280;
+      const { start, end } = chartData;
+      const lines = [visibleLine(start, 'start-line'), visibleLine(end, 'end-line')].filter(Boolean);
+      const max = Math.max(1, ...lines.flatMap(({ left, right }) => [left, right]));
+      const scale = 10 ** Math.floor(Math.log10(max));
+      const tickCount = mobile ? 2 : 4;
+      const tickStep = Math.ceil(max / scale / tickCount) * scale;
+      const topValue = tickStep * tickCount;
+      const tickLabel = (value) => {
+        if (value >= 1e8) return number(value / 1e8, 1) + '亿';
+        if (value >= 1e4) return number(value / 1e4, 1) + '万';
+        return number(value, 0);
+      };
+      const left = 12 + Math.max(3, tickLabel(topValue).length) * 8;
+      const right = width - 23;
+      const top = 31;
+      const bottom = height - 40;
+      const x = (price) => left + (price - 500) / 2000 * (right - left);
+      const y = (value) => bottom - value / topValue * (bottom - top);
+      const svg = svgElement('svg', { viewBox: '0 0 ' + width + ' ' + height, role: 'img',
+        'aria-label': '价格从 500 到 2500 时的起点权益和计划后权益' });
+      svg.append(svgElement('text', { x: left, y: 16 }, '权益'));
+      for (let index = 0; index <= tickCount; index++) {
+        const value = index * tickStep;
+        const offset = y(value);
+        svg.append(svgElement('line', { x1: left, y1: offset, x2: right, y2: offset, class: 'grid-line' }),
+          svgElement('text', { x: left - 7, y: offset + 4, 'text-anchor': 'end', class: 'num' }, tickLabel(value)));
+      }
+      const prices = mobile ? [500, 1500, 2500] : [500, 900, 1300, 1700, 2100, 2500];
+      for (const price of prices) {
+        svg.append(svgElement('line', { x1: x(price), y1: bottom, x2: x(price), y2: bottom + 4, class: 'grid-line' }),
+          svgElement('text', { x: x(price), y: bottom + 19, 'text-anchor': 'middle', class: 'num' }, number(price, 0)));
+      }
+      svg.append(svgElement('text', { x: right, y: height - 3, 'text-anchor': 'end' }, '价格'));
+      for (const line of lines) {
+        const attributes = { x1: x(line.low), y1: y(line.left), x2: x(line.high), y2: y(line.right),
+          class: 'chart-line ' + line.className };
+        if (line.className === 'end-line' && start === end) attributes['stroke-dasharray'] = '6 5';
+        svg.append(svgElement('line', attributes));
+      }
+      const points = lines.map((line) => line.marker).filter(Boolean);
+      if (points.length === 2 && points[0].price === points[1].price && points[0].value === points[1].value) points.pop();
+      points.forEach((point, index) => {
+        const cx = x(point.price);
+        const cy = y(point.value);
+        const nearOther = index === 1 && Math.abs(x(points[0].price) - cx) < 100
+          && Math.abs(y(points[0].value) - cy) < 19;
+        const anchor = cx > width - 107 ? 'end' : 'start';
+        svg.append(svgElement('circle', { cx, cy, r: 4, class: 'chart-dot' }),
+          svgElement('text', { x: cx + (anchor === 'end' ? -7 : 7), y: cy - (nearOther ? 23 : 8),
+            'text-anchor': anchor, class: 'chart-label num' }, '强平 ' + number(point.price)));
+      });
+      chart.replaceChildren(svg);
+    }
+
+    function calculate(values, stepsToRun) {
+      if (!values) return null;
+      const { price, fee, margin, ...state } = values;
+      return Calc.runPlan(state, price, stepsToRun, fee / 100, margin / 100);
+    }
+
+    function usingManualPrice() {
+      return manualPrice || feedStatus === 'offline';
+    }
+
+    function effectivePrice() {
+      return !usingManualPrice() && livePrice !== null ? livePrice : inputNumber(account.price);
+    }
+
+    function renderQuote() {
+      const quote = byId('quote-status');
+      const live = feedStatus === 'live' || feedStatus === 'polling';
+      const seconds = Math.floor((Date.now() - receivedAt) / 1000);
+      const message = live ? '实时 · ' + (seconds > 5 ? seconds + ' 秒前' : '刚刚更新')
+        : feedStatus === 'offline' ? '连不上行情，价格请手填' : '正在连行情…';
+      if (quote.textContent !== message) quote.textContent = message;
+      if (live || feedStatus === 'offline') quote.dataset.indicator = live ? 'live' : 'offline';
+      else delete quote.dataset.indicator;
+      byId('quote-price').textContent = metricNumber(effectivePrice());
+      byId('manual-toggle').checked = usingManualPrice();
+      byId('manual-toggle').disabled = feedStatus === 'offline';
+      byId('price-editor').hidden = !usingManualPrice();
+      byId('saved-live').disabled = feedStatus === 'offline';
+    }
+
+    function queuePriceUpdate() {
+      renderQuote();
+      if (priceUpdateTimer !== undefined) return;
+      priceUpdateTimer = setTimeout(() => {
+        priceUpdateTimer = undefined;
+        update(false, false);
+      }, Math.max(0, 500 - (performance.now() - lastUpdate)));
+    }
+
+    function update(edited = true, persist = true) {
+      clearTimeout(priceUpdateTimer);
+      priceUpdateTimer = undefined;
+      lastUpdate = performance.now();
+      if (persist) save();
+      const mark = effectivePrice();
+      const values = readAccount({ ...account, price: Number.isFinite(mark) ? String(mark) : account.price });
+      const { parsed, firstInvalid } = readPlan(steps, mark);
+      const pending = firstInvalid >= 0;
+      const run = calculate(values, pending ? parsed.slice(0, firstInvalid) : parsed);
+      const failed = run?.failedAt != null;
+      const end = pending ? null : run?.final;
+      const hasInvalidInput = Object.values(startInputs).some((input) => input.getAttribute('aria-invalid') === 'true');
+      notice('start-error', hasInvalidInput ? '请检查仓位、余额、标记价格和计算设置。'
+        : run?.start.liquidated ? '起点已爆仓。' : '');
+      notice('plan-error', pending && !failed && Number.isFinite(mark)
+        ? '请检查第 ' + (firstInvalid + 1) + ' 步的价格和数量。' : '');
+      renderQuote();
+      renderAccount(values, mark);
+      renderResults(run, pending, parsed);
+      chartData = run ? { start: run.start, end } : null;
+      byId('end-legend').hidden = !end;
+      notice('chart-note', failed ? '计划已爆仓，没有走完后的仓位。' : '');
+      renderPriceTables(run?.start, end, values?.margin / 100, failed);
+      drawChart();
+      validToSave = Boolean(values) && !pending;
+      updateSaveButton();
+      if (edited) clearActivePlan();
+    }
+
+    function clearActivePlan() {
+      if (activeSavedId !== null) {
+        activeSavedId = null;
+        renderSavedList();
+      }
+    }
+
+    const savedList = byId('saved-list');
+    const savedName = byId('saved-name');
+    const savedSubmit = byId('saved-submit');
+    const savedExpand = byId('saved-expand');
+    const confirmations = new Map();
+    const pendingDeletes = new Set();
+    let savedState;
+    let validToSave = true;
+    let saving = false;
+    let expanded = false;
+    let activeSavedId = null;
+    let undoOpen = null;
+    let statusTimer;
+    let temporaryStatus = '';
+
+    function waitingForAccount() {
+      return savedState?.mode === 'local' && savedState.status === 'connecting';
+    }
+
+    function updateSaveButton() {
+      const price = effectivePrice();
+      const validPrice = Number.isFinite(price) && price > 0;
+      savedSubmit.disabled = !validToSave || !validPrice || steps.length > Plans.maxSteps || saving || waitingForAccount();
+      const missingStart = !account.balance.trim() || (!Number.isFinite(price) && !account.price.trim());
+      notice('saved-invalid', !validToSave ? (missingStart ? '先填余额和标记价格' : '先把标红的格子改对')
+        : steps.length > Plans.maxSteps ? '每份最多保存 60 步' : '');
+    }
+
+    function renderSavedStatus() {
+      const state = byId('saved-status');
+      state.textContent = temporaryStatus || savedState.message;
+      state.classList.toggle('loss', temporaryStatus ? temporaryStatus !== '已保存'
+        : ['timeout', 'readError'].includes(savedState.status));
+    }
+
+    function showSavedMessage(message) {
+      clearTimeout(statusTimer);
+      temporaryStatus = message;
+      renderSavedStatus();
+      if (message === '已保存') {
+        statusTimer = setTimeout(() => {
+          temporaryStatus = '';
+          renderSavedStatus();
+        }, 2000);
+      }
+    }
+
+    function savedSummary(entry, summary) {
+      const { parsed, firstInvalid } = readPlan(entry.steps, inputNumber(entry.account.price), false);
+      const values = readAccount(entry.account, false);
+      const run = firstInvalid < 0 ? calculate(values, parsed) : null;
+      summary.textContent = entry.steps.length + ' 步 · ';
+      if (!run) {
+        summary.append('打开后检查输入');
+        return;
+      }
+      const start = document.createElement('span');
+      start.className = 'num';
+      start.textContent = number(run.start.equity);
+      const end = document.createElement('span');
+      end.className = 'num';
+      if (run.failedAt === null) {
+        end.textContent = number(run.finalEquity);
+      } else {
+        end.classList.add('loss');
+        end.textContent = run.failedAt === 0 ? '起点已爆仓' : '第 ' + run.failedAt + ' 步爆仓';
+      }
+      summary.append('起点权益 ', start, ' → ', end);
+    }
+
+    function showWork(source) {
+      account = { leverage: '100', ...source.account };
+      steps = source.steps.map((step) => ({ ...step }));
+      manualPrice = source.manualPrice;
+      fillStart();
+      renderPlan();
+      update(false);
+      renderSavedList();
+    }
+
+    function openSaved(entry) {
+      undoOpen = { account, steps, activeSavedId, manualPrice };
+      activeSavedId = entry.id;
+      const opened = byId('saved-opened-name');
+      opened.textContent = '已打开「' + entry.name + '」';
+      const priceNote = document.createElement('span');
+      priceNote.id = 'saved-price-note';
+      priceNote.textContent = '，按保存时的价格 ' + metricNumber(inputNumber(entry.account.price)) + ' 算';
+      opened.append(priceNote);
+      byId('saved-live').hidden = false;
+      byId('saved-opened').hidden = false;
+      showWork({ ...entry, manualPrice: true });
+      byId('result-title').scrollIntoView({ block: 'start' });
+    }
+
+    function clearConfirmation(id) {
+      clearTimeout(confirmations.get(id));
+      confirmations.delete(id);
+    }
+
+    async function deleteSaved(id) {
+      if (pendingDeletes.has(id) || waitingForAccount()) return;
+      if (!confirmations.has(id)) {
+        confirmations.set(id, setTimeout(() => {
+          clearConfirmation(id);
+          renderSavedList();
+        }, 3000));
+        renderSavedList();
+        return;
+      }
+      clearConfirmation(id);
+      pendingDeletes.add(id);
+      renderSavedList();
+      const result = await store.remove(id);
+      pendingDeletes.delete(id);
+      if (!result.ok) showSavedMessage(result.message);
+      renderSavedList();
+    }
+
+    function savedCard(entry) {
+      const card = document.createElement('li');
+      card.className = 'saved-card';
+      card.toggleAttribute('data-active', entry.id === activeSavedId);
+      const info = document.createElement('div');
+      const title = document.createElement('h3');
+      title.textContent = entry.name;
+      const time = document.createElement('time');
+      time.className = 'saved-info num';
+      time.dateTime = new Date(entry.savedAt).toISOString();
+      time.textContent = Plans.formatTime(entry.savedAt);
+      const summary = document.createElement('p');
+      summary.className = 'saved-card-summary';
+      savedSummary(entry, summary);
+      info.append(title, time);
+      if (entry.id === activeSavedId) {
+        const active = document.createElement('span');
+        active.className = 'saved-info';
+        active.textContent = ' · 正在看';
+        info.append(active);
+      }
+      info.append(summary);
+      const controls = document.createElement('div');
+      controls.className = 'saved-card-controls';
+      const open = document.createElement('button');
+      open.type = 'button';
+      open.textContent = '打开';
+      open.addEventListener('click', () => openSaved(entry));
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.dataset.deleteId = entry.id;
+      const confirming = confirmations.has(entry.id);
+      remove.textContent = pendingDeletes.has(entry.id) ? '删除中…' : confirming ? '确认删除' : '删除';
+      remove.classList.toggle('loss', confirming);
+      remove.disabled = pendingDeletes.has(entry.id) || waitingForAccount();
+      remove.addEventListener('click', () => deleteSaved(entry.id));
+      controls.append(open, remove);
+      card.append(info, controls);
+      return card;
+    }
+
+    function renderSavedList() {
+      const entries = savedState.list;
+      if (entries.length <= 5) expanded = false;
+      const focusedDelete = document.activeElement?.dataset.deleteId;
+      savedList.replaceChildren(...(expanded ? entries : entries.slice(0, 5)).map(savedCard));
+      if (focusedDelete) {
+        const button = Array.from(savedList.querySelectorAll('[data-delete-id]'))
+          .find((item) => item.dataset.deleteId === focusedDelete);
+        button?.focus({ preventScroll: true });
+      }
+      byId('saved-empty').hidden = entries.length > 0 || !['local', 'cloud'].includes(savedState.status);
+      savedExpand.hidden = entries.length <= 5;
+      savedExpand.textContent = expanded ? '收起' : '展开全部（共 ' + entries.length + ' 份）';
+      savedExpand.setAttribute('aria-expanded', String(expanded));
+      updateSaveButton();
+    }
+
+    const store = Plans.createStore({
+      getStorage: () => window.localStorage,
+      claude: window.claude,
+      onChange(state) {
+        if (savedState && savedState.mode !== state.mode) {
+          activeSavedId = null;
+          if (undoOpen) undoOpen.activeSavedId = null;
+          for (const id of confirmations.keys()) clearConfirmation(id);
+          expanded = false;
+        }
+        if (savedState?.status !== state.status) temporaryStatus = '';
+        savedState = state;
+        renderSavedStatus();
+        renderSavedList();
+      },
+    });
+
+    byId('saved-form').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (savedSubmit.disabled) return;
+      saving = true;
+      updateSaveButton();
+      const name = savedName.value;
+      const result = await store.saveNew(name, { ...account, price: String(effectivePrice()) }, steps);
+      saving = false;
+      updateSaveButton();
+      if (result.ok && savedName.value === name) savedName.value = '';
+      showSavedMessage(result.ok ? '已保存' : result.message);
+    });
+    byId('saved-undo').addEventListener('click', () => {
+      if (!undoOpen) return;
+      const previous = undoOpen;
+      undoOpen = null;
+      activeSavedId = previous.activeSavedId;
+      byId('saved-opened').hidden = true;
+      showWork(previous);
+    });
+    savedExpand.addEventListener('click', () => {
+      expanded = !expanded;
+      renderSavedList();
+    });
+    function changePriceMode(manual) {
+      if (feedStatus === 'offline') return;
+      if (manual && !manualPrice && livePrice !== null) {
+        account.price = String(livePrice);
+        startInputs.price.value = account.price;
+      }
+      manualPrice = manual;
+      if (!manual) {
+        byId('saved-price-note')?.remove();
+        byId('saved-live').hidden = true;
+      }
+      update();
+    }
+    byId('manual-toggle').addEventListener('change', (event) => {
+      changePriceMode(event.currentTarget.checked);
+      if (usingManualPrice()) startInputs.price.focus();
+    });
+    byId('saved-live').addEventListener('click', () => changePriceMode(false));
+    window.addEventListener('pagehide', (event) => {
+      if (!event.persisted) {
+        store.dispose();
+        stopLive();
+        clearInterval(quoteClock);
+        clearTimeout(priceUpdateTimer);
+      }
+    });
+
+    if (config.defaults) {
+      byId('restore').hidden = false;
+      byId('restore').addEventListener('click', () => {
+        account = { ...defaults, leverage: '100' };
+        fillStart();
+        update();
+      });
+    } else {
+      byId('restore').remove();
+    }
+    if (!config.examples) byId('examples').replaceChildren();
+    else byId('examples').hidden = false;
+    byId('examples').addEventListener('click', (event) => {
+      const button = event.target.closest('button[data-example]');
+      if (!button) return;
+      steps = makeExample(Number(button.dataset.example));
+      renderPlan();
+      update();
+    });
+    function addStep(operation, focusQuantity = false) {
+      steps.push({ price: '', operation, quantity: '' });
+      renderPlan();
+      update();
+      const row = plan.lastElementChild;
+      row.scrollIntoView({ block: 'center' });
+      row.querySelector('[data-field="' + (focusQuantity ? 'quantity' : 'price') + '"]').focus({ preventScroll: true });
+    }
+    byId('add').addEventListener('click', () => addStep('price'));
+    byId('clear').addEventListener('click', () => {
+      steps = [];
+      renderPlan();
+      update();
+    });
+
+    renderPlan();
+    update(false);
+    store.start();
+    const quoteClock = setInterval(renderQuote, 1000);
+    const stopLive = Live.start({
+      onPrice(price) {
+        livePrice = price;
+        receivedAt = Date.now();
+        if (!usingManualPrice()) queuePriceUpdate();
+      },
+      onStatus(status) {
+        const wasManual = usingManualPrice();
+        if (!wasManual && status === 'offline' && livePrice !== null) {
+          account.price = String(livePrice);
+          startInputs.price.value = account.price;
+          save();
+        }
+        feedStatus = status;
+        if (wasManual !== usingManualPrice()) queuePriceUpdate();
+        else renderQuote();
+      },
+    });
+    let observedWidth;
+    new ResizeObserver(([entry]) => {
+      if (entry.contentRect.width !== observedWidth) {
+        observedWidth = entry.contentRect.width;
+        drawChart();
+      }
+    }).observe(chart);
+  </script>
+</body>
+</html>
