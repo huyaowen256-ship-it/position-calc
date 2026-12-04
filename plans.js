@@ -3,7 +3,7 @@ const Plans = (() => {
   const maxSteps = 60;
   const accountKeys = ['balance', 'longQty', 'longAvg', 'shortQty', 'shortAvg', 'price', 'fee', 'margin'];
   const stepKeys = ['price', 'operation', 'quantity'];
-  const operations = new Set(['addLong', 'closeLong', 'addShort', 'closeShort', 'price']);
+  const operations = new Set(['addLong', 'closeLong', 'addShort', 'closeShort', 'price', 'deposit']);
   const messages = {
     local: '只存在这台设备的浏览器里',
     connecting: '正在连接…',

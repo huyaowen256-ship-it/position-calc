@@ -93,6 +93,7 @@
     .editor-fields button { justify-self: start; }
     .editor-fields, .balance-editor { margin-top: 10px; }
     .balance-editor { max-width: 240px; }
+    .balance-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
     .settings { border-top: 1px solid var(--border); margin-top: 14px; }
     .settings summary { line-height: 44px; cursor: pointer; font-weight: 600; }
     .settings .editor-fields { margin: 0 0 4px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -252,7 +253,10 @@
     <section aria-labelledby="account-title">
       <div class="heading">
         <h2 id="account-title">USDT</h2>
-        <button id="edit-balance" type="button" aria-controls="balance-editor" aria-expanded="false">改余额</button>
+        <div class="balance-actions">
+          <button id="edit-balance" type="button" aria-controls="balance-editor" aria-expanded="false">改余额</button>
+          <button id="plan-deposit" type="button">计划加余额</button>
+        </div>
       </div>
       <dl class="metrics" id="account-metrics"></dl>
       <div class="balance-editor" id="balance-editor" hidden></div>
@@ -325,6 +329,7 @@
         <li>"余额"里含已经平仓拿到的盈亏，"权益"才是现在全部平掉后手里的钱。</li>
         <li>保存的计划只存起点和步骤，打开时按现在的算法重新计算。</li>
         <li>价格用的是交易软件公开的标记价格；连不上时请手填。</li>
+        <li>加余额只是模拟往合约账户转钱，不扣手续费。</li>
       </ul>
     </footer>
   </main>
@@ -340,7 +345,7 @@
       balance: '', longQty: '', longAvg: '', shortQty: '', shortAvg: '', price: '', fee: '0.05', margin: '0.5',
     };
     const positionFields = [['short', '空'], ['long', '多']];
-    const operations = { addLong: '加多', closeLong: '平多', addShort: '加空', closeShort: '平空', price: '只看价格' };
+    const operations = { addLong: '加多', closeLong: '平多', addShort: '加空', closeShort: '平空', price: '只看价格', deposit: '加余额' };
     const examples = [
       [['1591.51', 'addShort', '2'], ['1300', 'closeShort', '2.959'], ['1000', 'closeShort', ''], ['1000', 'addLong', '2']],
       [['1591.51', 'addShort', '2'], ['1000', 'closeShort', ''], ['1000', 'addLong', '2']],
@@ -376,8 +381,8 @@
     let lastUpdate = -Infinity;
     let priceUpdateTimer;
     let chartData = null;
-    const number = (value, digits = 2) => new Intl.NumberFormat('zh-CN', {
-      useGrouping: true, minimumFractionDigits: digits, maximumFractionDigits: digits,
+    const number = (value, digits = 2, minimumDigits = digits) => new Intl.NumberFormat('zh-CN', {
+      useGrouping: true, minimumFractionDigits: minimumDigits, maximumFractionDigits: digits,
     }).format(value === 0 ? 0 : value);
     const netText = (value) => Math.abs(value) < 1e-12
       ? '无净持仓' : (value > 0 ? '净多 ' : '净空 ') + number(Math.abs(value), 3);
@@ -489,6 +494,7 @@
     byId('edit-balance').addEventListener('click', (event) => {
       toggleEditor(event.currentTarget, byId('balance-editor'), startInputs.balance);
     });
+    byId('plan-deposit').addEventListener('click', () => addStep('deposit', true));
 
     function renderPlan() {
       plan.replaceChildren();
@@ -506,7 +512,7 @@
         const quantity = decimalInput(step.quantity);
         quantity.dataset.field = 'quantity';
         const refreshQuantity = () => {
-          quantity.placeholder = isClose(step.operation) ? '留空＝全部' : '';
+          quantity.placeholder = step.operation === 'deposit' ? '多少 USDT' : isClose(step.operation) ? '留空＝全部' : '';
           quantity.disabled = step.operation === 'price';
         };
         refreshQuantity();
@@ -670,7 +676,9 @@
         const row = body.insertRow();
         resultCell(row, '步骤', '第 ' + (index + 1) + ' 步');
         resultCell(row, '价格', Number.isFinite(step.price) && step.price > 0 ? number(step.price) : '—', 'num right');
-        resultCell(row, '操作', operations[step.operation]);
+        const operationLabel = operations[step.operation];
+        const showAmount = step.operation === 'deposit' && Number.isFinite(step.quantity) && step.quantity > 0;
+        resultCell(row, '操作', showAmount ? operationLabel + ' ' + number(step.quantity, 20, 0) : operationLabel);
         if (result.status !== 'ok') {
           row.className = 'failed';
           const message = result.status === 'liquidated' ? '在 ' + number(result.at) + ' 爆仓' : '已爆仓';

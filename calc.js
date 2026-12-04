@@ -30,6 +30,10 @@ const Calc = (() => {
   function applyStep(state, { operation, price, quantity }, feeRate) {
     if (operation === 'price') return state;
     const next = { ...state };
+    if (operation === 'deposit') {
+      next.balance += quantity;
+      return next;
+    }
     const isLong = operation === 'addLong' || operation === 'closeLong';
     const qtyKey = isLong ? 'longQty' : 'shortQty';
     const avgKey = isLong ? 'longAvg' : 'shortAvg';
