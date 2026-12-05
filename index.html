@@ -178,19 +178,118 @@
       content: "";
     }
     .legend span + span::before { background: var(--accent); }
-    #chart { margin: 6px 0 10px; }
+    .chart-wrap { position: relative; }
+    #chart { margin: 6px 0 4px; touch-action: pan-y; cursor: crosshair; user-select: none; -webkit-user-select: none; }
     #chart svg { display: block; width: 100%; }
-    #chart text { fill: var(--muted); font-size: 13px; }
+    #chart text { fill: var(--muted); font-size: 12px; }
+    #chart .axis-name { fill: var(--ink); font-weight: 600; }
+    #chart .label-now { fill: var(--ink); }
+    #chart .label-liq { fill: var(--red); }
     .grid-line { stroke: var(--border); }
+    .axis-line { stroke: var(--label); }
     .chart-line { stroke-width: 2.5; stroke-linecap: round; }
     .start-line { stroke: var(--grey-line); }
     .end-line { stroke: var(--accent); }
     .chart-dot { fill: var(--red); }
-    #chart .chart-label { fill: var(--loss); paint-order: stroke; stroke: var(--surface); stroke-width: 4; stroke-linejoin: round; }
-    .price-tables { display: grid; grid-template-columns: 1.42fr 1fr; gap: 0; }
-    .price-tables table + table :is(th, td):first-child { display: none; }
-    .price-tables :is(th, td) { text-align: right; }
-    .price-tables :is(th, td):first-child { text-align: left; }
+    .chart-guide { stroke-width: 1; stroke-dasharray: 3 4; }
+    .guide-now { stroke: var(--label); }
+    .guide-liq { stroke: var(--red); opacity: .75; }
+    .slider-line { stroke: var(--ink); stroke-width: 2; opacity: .28; }
+    .cross-line { stroke: var(--ink); stroke-width: 1; }
+    .cross-dot { stroke: var(--surface); stroke-width: 2; }
+    .start-dot { fill: var(--grey-line); }
+    .end-dot { fill: var(--accent); }
+    .chart-tip, .chart-readout { font-size: 13px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+    .chart-tip {
+      position: absolute; top: 0; left: 0; width: max-content; max-width: 520px; padding: 10px 14px; pointer-events: none;
+      box-shadow: 0 6px 20px rgb(0 0 0 / 14%);
+    }
+    .chart-tip .readout-groups { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(180px, auto); gap: 0 20px; }
+    .chart-tip .card-rows dd.num { white-space: nowrap; }
+    .chart-readout { margin-top: 2px; padding: 10px 12px; }
+    .readout-title { font-weight: 700; }
+    .readout-group { margin-top: 8px; }
+    .readout-group h4 { display: flex; align-items: center; gap: 6px; margin: 0 0 3px; font-size: 13px; }
+    .readout-group h4::before { content: ""; width: 14px; height: 3px; border-radius: 2px; background: var(--grey-line); }
+    .readout-group.plan h4::before { background: var(--accent); }
+    .readout-group .card-rows { font-size: 13px; gap: 1px 10px; }
+    .readout-group .card-rows dd { font-weight: 500; }
+    .readout-diff { margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--border); font-weight: 700; }
+    .compare-price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
+    #compare-price { font-size: 30px; font-weight: 700; line-height: 1.2; }
+    #compare-delta { color: var(--muted); font-size: 14px; }
+    .slider { position: relative; margin: 6px 14px 0; }
+    .slider-marks { position: relative; height: 34px; }
+    .slider-marks:empty { height: 8px; }
+    .slider-mark {
+      position: absolute; top: 3px; min-height: 28px; padding: 3px 10px; font-size: 12px; white-space: nowrap;
+      color: var(--red); background: var(--red-bg); border-color: var(--red-bg);
+    }
+    .slider-track { position: relative; height: 28px; }
+    .slider-track::before {
+      content: ""; position: absolute; left: 0; right: 0; top: 12px; height: 4px; border-radius: 2px; background: var(--quiet);
+    }
+    .slider-zone {
+      position: absolute; top: 11px; height: 6px; border-radius: 3px;
+      background: color-mix(in srgb, var(--red) 32%, transparent);
+    }
+    .slider-now { position: absolute; top: 2px; width: 2px; height: 24px; margin-left: -1px; border-radius: 1px; background: var(--label); }
+    #compare-slider {
+      position: absolute; left: -14px; top: 0; width: calc(100% + 28px); height: 28px; min-height: 0;
+      margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; cursor: pointer;
+      appearance: none; -webkit-appearance: none;
+    }
+    #compare-slider::-webkit-slider-runnable-track { height: 28px; background: transparent; }
+    #compare-slider::-moz-range-track { height: 28px; background: transparent; }
+    #compare-slider::-webkit-slider-thumb {
+      -webkit-appearance: none; appearance: none; width: 28px; height: 28px; border-radius: 50%;
+      background: var(--ink); border: 6px solid var(--surface); box-shadow: 0 0 0 1px var(--border), 0 2px 6px rgb(0 0 0 / 18%);
+    }
+    #compare-slider::-moz-range-thumb {
+      box-sizing: border-box; width: 28px; height: 28px; border-radius: 50%;
+      background: var(--ink); border: 6px solid var(--surface); box-shadow: 0 0 0 1px var(--border), 0 2px 6px rgb(0 0 0 / 18%);
+    }
+    .slider-scale { position: relative; height: 20px; font-size: 12px; color: var(--label); }
+    .slider-scale span { position: absolute; top: 0; }
+    .quick-prices { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .quick-prices button { min-width: 62px; }
+    .quick-prices button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--surface); font-weight: 700; }
+    .compare-cards {
+      display: grid; grid-template-columns: minmax(0, 1fr) minmax(140px, auto) minmax(0, 1fr);
+      gap: 10px; margin-top: 14px; align-items: stretch;
+    }
+    .compare-card { min-width: 0; padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; }
+    .compare-card-empty { display: grid; align-items: center; }
+    .card-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-weight: 700; }
+    .chip { padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+    .chip.ok { color: var(--green); background: var(--green-bg); }
+    .chip.bad { color: var(--red); background: var(--red-bg); }
+    .card-note { margin-top: 8px; font-size: 14px; font-weight: 700; }
+    .card-equity {
+      display: flex; justify-content: space-between; align-items: baseline; gap: 8px;
+      margin: 10px 0 8px; padding-bottom: 8px; border-bottom: 1px solid var(--border);
+    }
+    .card-equity strong { font-size: 26px; line-height: 1.2; }
+    .card-rows { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 5px 10px; margin: 0; font-size: 14px; }
+    .card-rows dt { color: var(--muted); white-space: nowrap; }
+    .card-rows dd { margin: 0; text-align: right; font-weight: 600; overflow-wrap: anywhere; }
+    .card-rows dd.num { white-space: normal; }
+    .compare-diff {
+      display: grid; align-content: center; justify-items: center; gap: 2px; padding: 12px;
+      border-radius: 12px; background: var(--quiet); text-align: center;
+    }
+    .compare-diff.gain-bg { background: var(--green-bg); }
+    .compare-diff.loss-bg { background: var(--red-bg); }
+    .compare-diff span { color: var(--muted); font-size: 13px; }
+    .compare-diff strong { font-size: 24px; line-height: 1.25; }
+    .price-heading { margin: 18px 0 4px; flex-wrap: wrap; justify-content: flex-start; align-items: baseline; }
+    .price-table :is(th, td) { text-align: right; }
+    .price-table :is(th, td):first-child { text-align: left; }
+    .price-table tbody tr { cursor: pointer; }
+    .price-table tbody tr:hover, .price-table tbody tr:focus-visible { background: var(--quiet); outline: none; }
+    .price-table tr[data-current] td { font-weight: 700; }
+    .price-table tr[data-current] td:first-child { box-shadow: inset 3px 0 0 var(--ink); }
+    .price-table.no-plan .plan-col { display: none; }
     footer { color: var(--muted); font-size: 13px; margin: 20px 0 0; }
     footer ul { padding-left: 20px; margin: 7px 0 0; }
     footer li + li { margin-top: 4px; }
@@ -229,9 +328,17 @@
       .step input { padding-inline: 4px; }
       .step input::placeholder { font-size: 13px; }
       .saved-form button { flex-grow: 1; }
-      .price-tables { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-      .price-tables table + table :is(th, td):first-child { display: table-cell; }
-      .price-tables :is(th, td) { padding-inline: 3px; }
+      .price-table :is(th, td) { padding-inline: 4px; }
+      .quick-prices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .quick-prices button { min-width: 0; padding-inline: 6px; }
+      #compare-price { font-size: 26px; }
+    }
+    @media (max-width: 640px) {
+      .compare-cards { grid-template-columns: minmax(0, 1fr); }
+      .compare-diff { grid-template-columns: minmax(0, 1fr) auto; justify-items: start; text-align: left; gap: 0 10px; }
+      .compare-diff span:first-child { grid-column: 1; grid-row: 1; }
+      .compare-diff span:last-child { grid-column: 1; grid-row: 2; }
+      .compare-diff strong { grid-column: 2; grid-row: 1 / 3; align-self: center; }
     }
   </style>
 </head>
@@ -273,6 +380,7 @@
         <button type="button" data-example="0">跌到一半先平一半空</button>
         <button type="button" data-example="1">空单拿到 1000 再翻多</button>
         <button type="button" data-example="2">加空后先涨</button>
+        <button type="button" data-example="3">翻多前加余额</button>
       </div>
       <ol class="plan-list" id="plan"></ol>
       <div class="actions">
@@ -280,6 +388,67 @@
         <button type="button" id="clear">清空</button>
       </div>
       <p class="notice loss" id="plan-error" hidden></p>
+    </section>
+    <section aria-labelledby="compare-title">
+      <div class="heading"><h2 id="compare-title">拖动看这个价格下剩多少权益</h2></div>
+      <p class="empty" id="compare-empty" hidden>先在上面填好仓位和余额</p>
+      <div id="compare-body">
+        <div class="compare-price">
+          <output class="num" id="compare-price" aria-live="polite">—</output>
+          <span id="compare-delta"></span>
+        </div>
+        <div class="slider" id="slider">
+          <div class="slider-marks" id="marks-top"></div>
+          <div class="slider-track">
+            <div id="slider-zones"></div>
+            <span class="slider-now" id="slider-now" title="现价"></span>
+            <input type="range" id="compare-slider" min="0" max="1" step="any" aria-label="拖动查看不同价格下的对比">
+          </div>
+          <div class="slider-marks" id="marks-bottom"></div>
+          <div class="slider-scale" id="slider-scale" aria-hidden="true"></div>
+        </div>
+        <div class="quick-prices" id="quick-prices" role="group" aria-label="常用价格"></div>
+        <div class="compare-cards">
+          <article class="compare-card" id="card-hold" aria-label="什么都不做"></article>
+          <div class="compare-diff" id="compare-diff"></div>
+          <article class="compare-card" id="card-plan" aria-label="按计划走完"></article>
+        </div>
+      </div>
+    </section>
+    <section aria-labelledby="chart-title">
+      <h2 id="chart-title">权益随价格变化</h2>
+      <div class="legend"><span>什么都不做</span><span id="end-legend">按计划走完</span></div>
+      <p class="notice loss" id="chart-note" hidden></p>
+      <div class="chart-wrap">
+        <div id="chart"></div>
+        <div class="chart-tip" id="chart-tip" hidden></div>
+      </div>
+      <div class="chart-readout" id="chart-readout" hidden></div>
+      <div class="heading price-heading">
+        <h3>各价格直接比</h3>
+        <span class="saved-info">点任意一行，上面的滑块跳到这个价格</span>
+      </div>
+      <table class="price-table" id="price-table">
+        <thead><tr>
+          <th scope="col">价格</th><th scope="col" class="right">什么都不做</th>
+          <th scope="col" class="right plan-col">按计划走完</th><th scope="col" class="right plan-col">差多少</th>
+        </tr></thead>
+        <tbody></tbody>
+      </table>
+    </section>
+    <section aria-labelledby="result-title">
+      <div class="heading"><h2 id="result-title">每一步的结果</h2></div>
+      <p class="summary-line" id="result-summary" aria-live="polite"></p>
+      <p class="empty" id="result-empty" hidden>还没有计划步骤。</p>
+      <table class="results" id="results" aria-labelledby="result-title">
+        <thead><tr>
+          <th scope="col">步骤</th><th scope="col" class="right">价格</th><th scope="col">操作</th>
+          <th scope="col" class="right">多单</th><th scope="col" class="right">空单</th>
+          <th scope="col" class="right">净持仓</th><th scope="col" class="right">余额</th>
+          <th scope="col" class="right">权益</th><th scope="col" class="right">强平价</th>
+        </tr></thead>
+        <tbody></tbody>
+      </table>
     </section>
     <section aria-labelledby="saved-title">
       <div class="heading"><h2 id="saved-title">保存的计划</h2></div>
@@ -298,28 +467,6 @@
       <ul class="saved-list" id="saved-list"></ul>
       <button type="button" id="saved-expand" aria-controls="saved-list" aria-expanded="false" hidden></button>
     </section>
-    <section aria-labelledby="result-title">
-      <div class="heading"><h2 id="result-title">每一步的结果</h2></div>
-      <p class="summary-line" id="result-summary" aria-live="polite"></p>
-      <p class="empty" id="result-empty" hidden>还没有计划步骤。</p>
-      <table class="results" id="results" aria-labelledby="result-title">
-        <thead><tr>
-          <th scope="col">步骤</th><th scope="col" class="right">价格</th><th scope="col">操作</th>
-          <th scope="col" class="right">多单</th><th scope="col" class="right">空单</th>
-          <th scope="col" class="right">净持仓</th><th scope="col" class="right">余额</th>
-          <th scope="col" class="right">权益</th><th scope="col" class="right">强平价</th>
-        </tr></thead>
-        <tbody></tbody>
-      </table>
-    </section>
-    <section aria-labelledby="chart-title">
-      <h2 id="chart-title">权益随价格变化</h2>
-      <div class="legend"><span>起点状态</span><span id="end-legend">计划走完后</span></div>
-      <p class="notice loss" id="chart-note" hidden></p>
-      <div id="chart"></div>
-      <h3>各测试价下的权益</h3>
-      <div class="price-tables" id="price-tables"></div>
-    </section>
     <footer>
       <h3>计算说明</h3>
       <ul>
@@ -330,11 +477,13 @@
         <li>保存的计划只存起点和步骤，打开时按现在的算法重新计算。</li>
         <li>价格用的是交易软件公开的标记价格；连不上时请手填。</li>
         <li>加余额只是模拟往合约账户转钱，不扣手续费。</li>
+        <li>拖动对比和图里的“什么都不做”是现在的仓位一直不动；“按计划走完”是把上面的步骤全部做完后的仓位，再看价格到这里时的样子。</li>
       </ul>
     </footer>
   </main>
   <script src="config.js"></script>
   <script src="calc.js"></script>
+  <script src="compare.js"></script>
   <script src="plans.js"></script>
   <script src="live.js"></script>
   <script>
@@ -350,6 +499,7 @@
       [['1591.51', 'addShort', '2'], ['1300', 'closeShort', '2.959'], ['1000', 'closeShort', ''], ['1000', 'addLong', '2']],
       [['1591.51', 'addShort', '2'], ['1000', 'closeShort', ''], ['1000', 'addLong', '2']],
       [['1591.51', 'addShort', '2'], ['1900', 'price', '']],
+      [['1591.51', 'addShort', '2'], ['1000', 'closeShort', ''], ['1000', 'deposit', '500'], ['1000', 'addLong', '2']],
     ];
     const storageKey = 'eth-position-calculator';
     const makeExample = (index) => examples[index].map(([price, operation, quantity]) => ({ price, operation, quantity }));
@@ -380,7 +530,17 @@
     let receivedAt = 0;
     let lastUpdate = -Infinity;
     let priceUpdateTimer;
-    let chartData = null;
+    const holdName = '什么都不做';
+    const planName = '按计划走完';
+    const quickPrices = [800, 1000, 1200, 1600, 2000];
+    const tablePrices = [800, 1000, 1200, 1400, 1600, 1800, 2000];
+    const slider = byId('compare-slider');
+    let compareData = null;
+    let sliderPrice = null;
+    let resetSlider = true;
+    let hoverPrice = null;
+    let chartGeom = null;
+    let sliderLayoutKey = '';
     const number = (value, digits = 2, minimumDigits = digits) => new Intl.NumberFormat('zh-CN', {
       useGrouping: true, minimumFractionDigits: minimumDigits, maximumFractionDigits: digits,
     }).format(value === 0 ? 0 : value);
@@ -701,44 +861,268 @@
       }
     }
 
-    const testPrices = [800, 1000, 1200, 1400, 1600, 1800, 2000];
+    const signed = (value) => (value > 0 ? '+' : value < 0 ? '-' : '') + number(Math.abs(value));
+    const tone = (value) => (value > 0 ? 'gain' : value < 0 ? 'loss' : '');
 
-    function renderPriceTables(start, end, margin, failed) {
-      const container = byId('price-tables');
-      container.replaceChildren();
-      for (const prices of [testPrices.slice(0, 4), testPrices.slice(4)]) {
-        const table = document.createElement('table');
-        table.setAttribute('aria-label', '测试价 ' + prices[0] + ' 至 ' + prices.at(-1));
-        function heading(row, label, scope) {
-          const cell = document.createElement('th');
-          cell.scope = scope;
-          cell.textContent = label;
-          row.append(cell);
-        }
-        const header = table.createTHead().insertRow();
-        heading(header, '价格', 'col');
-        for (const price of prices) heading(header, number(price, 0), 'col');
-        const body = table.createTBody();
-        for (const [name, state, alreadyFailed] of [['起点', start, false], ['计划后', end, failed]]) {
-          const row = body.insertRow();
-          heading(row, name, 'row');
-          for (const price of prices) {
-            const cell = row.insertCell();
-            const value = state ? Calc.atPrice(state, price, margin) : null;
-            const liquidated = alreadyFailed || value?.liquidated;
-            cell.className = liquidated ? 'num loss' : 'num';
-            cell.textContent = liquidated ? '爆仓' : value ? number(value.equity) : '—';
-          }
-        }
-        container.append(table);
+    function element(tag, className, text) {
+      const node = document.createElement(tag);
+      if (className) node.className = className;
+      if (text !== undefined) node.textContent = text;
+      return node;
+    }
+
+    function relativeText(price, mark) {
+      if (!Number.isFinite(mark) || mark <= 0) return '';
+      const change = (price - mark) / mark * 100;
+      if (Math.abs(change) < 0.005) return '就是现价';
+      return (change < 0 ? '比现价低 ' : '比现价高 ') + number(Math.abs(change)) + '%';
+    }
+
+    function sideText(liquidation, price) {
+      if (liquidation === null || liquidation === undefined) return '没有强平价';
+      return (liquidation < price ? '下方 ' : liquidation > price ? '上方 ' : '就在这里 ') + number(liquidation);
+    }
+
+    function gapText(reading) {
+      return reading.gap === null ? '没有强平价'
+        : '还差 ' + number(reading.gap) + '（' + number(reading.gapPercent) + '%）';
+    }
+
+    function buildCompare(run, parsed, pending, rate) {
+      const failed = run.failedAt != null;
+      const planState = failed ? 'failed' : pending ? 'pending' : steps.length ? 'ok' : 'none';
+      const end = planState === 'ok' ? run.final : null;
+      const mark = run.start.price;
+      const stepPrices = parsed.map((step) => step.price).filter((price) => Number.isFinite(price) && price > 0);
+      const liquidations = [run.start.liquidation, end?.liquidation].filter((value) => Number.isFinite(value));
+      let failText = '';
+      if (failed) {
+        const result = run.results[run.failedAt - 1];
+        failText = run.failedAt === 0 ? '起点已爆仓' : '第 ' + run.failedAt + ' 步在 ' + number(result.at) + ' 爆仓';
+      }
+      return {
+        start: run.start, end, planState, failedAt: run.failedAt, failText, mark, rate,
+        range: Compare.range({ price: mark, stepPrices, liquidations }),
+        defaultPrice: steps.length && stepPrices.length ? stepPrices.at(-1) : mark,
+      };
+    }
+
+    function readings(price) {
+      const { start, end, rate, planState } = compareData;
+      const hold = Compare.at(start, price, rate);
+      const planned = planState === 'ok' ? Compare.at(end, price, rate)
+        : planState === 'failed' ? { liquidated: true, equity: 0, liquidation: null } : null;
+      return { hold, planned };
+    }
+
+    function cardRows(rows) {
+      const list = element('dl', 'card-rows');
+      for (const [label, value, className] of rows) {
+        list.append(element('dt', '', label), element('dd', 'num' + (className ? ' ' + className : ''), value));
+      }
+      return list;
+    }
+
+    function fillCard(card, title, reading, price, failText = '') {
+      card.classList.remove('compare-card-empty');
+      const top = element('div', 'card-top');
+      top.append(element('span', '', title),
+        element('span', 'chip ' + (reading.liquidated ? 'bad' : 'ok'), reading.liquidated ? '已爆仓' : '未爆仓'));
+      const equity = element('div', 'card-equity');
+      equity.append(element('span', 'saved-info', '此时权益'),
+        element('strong', 'num' + (reading.liquidated ? ' loss' : ''), number(reading.equity)));
+      const parts = [top];
+      if (failText) parts.push(element('p', 'card-note loss', failText + '，后面的步骤不再算'));
+      parts.push(equity);
+      const dash = '—';
+      if (reading.liquidated) {
+        parts.push(cardRows([['余额', dash], ['浮动盈亏', dash],
+          ['强平价', failText ? dash : sideText(reading.liquidation, price)],
+          ['离强平', failText ? dash : '已越过', failText ? '' : 'loss'], ['净持仓', dash]]));
+      } else {
+        parts.push(cardRows([
+          ['余额', number(reading.balance)],
+          ['浮动盈亏', signed(reading.floating), tone(reading.floating)],
+          ['强平价', sideText(reading.liquidation, price)],
+          ['离强平', gapText(reading), reading.gapPercent !== null && reading.gapPercent < 10 ? 'loss' : ''],
+          ['净持仓', netText(reading.net) + (Math.abs(reading.net) < 1e-12 ? '' : ' 个')],
+        ]));
+      }
+      card.replaceChildren(...parts);
+    }
+
+    function diffParts(hold, planned) {
+      const difference = planned.equity - hold.equity;
+      if (Math.abs(difference) < 0.005) return ['两边一样', number(0), ''];
+      return [difference > 0 ? '按计划多剩' : '按计划少剩', signed(difference), tone(difference)];
+    }
+
+    function renderCompare() {
+      const ready = Boolean(compareData);
+      byId('compare-empty').hidden = ready;
+      byId('compare-body').hidden = !ready;
+      if (!ready) return;
+      const { range, mark, planState } = compareData;
+      if (slider.min !== String(range.low)) slider.min = range.low;
+      if (slider.max !== String(range.high)) slider.max = range.high;
+      // 正在拖时只差不到 1 的取整误差就不回写，免得和手指抢。
+      if (document.activeElement !== slider || Math.abs(Number(slider.value) - sliderPrice) >= 1) slider.value = sliderPrice;
+      slider.setAttribute('aria-valuetext', number(sliderPrice));
+      const price = sliderPrice;
+      byId('compare-price').textContent = number(price);
+      byId('compare-delta').textContent = relativeText(price, mark);
+      const { hold, planned } = readings(price);
+      fillCard(byId('card-hold'), holdName, hold, price);
+      const planCard = byId('card-plan');
+      const diff = byId('compare-diff');
+      if (!planned) {
+        planCard.classList.add('compare-card-empty');
+        planCard.replaceChildren(element('p', 'empty', planState === 'none'
+          ? '还没有计划步骤，这里只显示现在的仓位。' : '计划还没填完，先把标红的格子改对。'));
+        diff.hidden = true;
+      } else {
+        fillCard(planCard, planName, planned, price, compareData.failText);
+        const [label, value, color] = diffParts(hold, planned);
+        diff.hidden = false;
+        diff.className = 'compare-diff' + (color ? ' ' + color + '-bg' : '');
+        diff.replaceChildren(element('span', '', '按计划比不动'), element('strong', 'num ' + color, value),
+          element('span', '', label.replace('按计划', '') + (color ? '权益' : '')));
+      }
+      layoutSlider();
+      renderQuickPrices();
+    }
+
+    function sliderMarks() {
+      const marks = [];
+      const plan = compareData.planState === 'ok' ? compareData.end : null;
+      for (const [current, label, place] of [[compareData.start, '不动强平', 'top'], [plan, '计划强平', 'bottom']]) {
+        const liquidation = current?.liquidation;
+        if (!Number.isFinite(liquidation)) continue;
+        const below = liquidation < current.price;
+        marks.push({ place, price: liquidation, below, text: (below ? '← ' : '') + label + ' ' + number(liquidation) + (below ? '' : ' →') });
+      }
+      return marks;
+    }
+
+    function placeAlong(node, center, width) {
+      const size = node.offsetWidth;
+      node.style.left = Math.min(Math.max(center - size / 2, -14), width + 14 - size) + 'px';
+    }
+
+    function layoutSlider() {
+      const rail = byId('slider');
+      const width = rail.clientWidth;
+      if (!width || !compareData) return;
+      const { low, high } = compareData.range;
+      const position = (price) => (price - low) / (high - low) * width;
+      const now = byId('slider-now');
+      now.hidden = !(compareData.mark >= low && compareData.mark <= high);
+      now.style.left = position(compareData.mark) + 'px';
+      const marks = sliderMarks();
+      const key = [width, low, high, ...marks.map((mark) => mark.place + mark.price)].join('|');
+      if (key === sliderLayoutKey) return;
+      sliderLayoutKey = key;
+      const zones = byId('slider-zones');
+      zones.replaceChildren();
+      for (const place of ['top', 'bottom']) byId('marks-' + place).replaceChildren();
+      for (const mark of marks) {
+        if (mark.price < low || mark.price > high) continue;
+        const zone = element('div', 'slider-zone');
+        const from = mark.below ? 0 : position(mark.price);
+        const to = mark.below ? position(mark.price) : width;
+        zone.style.left = from + 'px';
+        zone.style.width = Math.max(0, to - from) + 'px';
+        zones.append(zone);
+        const button = element('button', 'slider-mark num', mark.text);
+        button.type = 'button';
+        button.dataset.price = String(mark.below ? Math.ceil(mark.price) : Math.floor(mark.price));
+        button.setAttribute('aria-label', '滑块跳到' + mark.text.replace(/[←→]/g, '').trim() + ' 旁边');
+        byId('marks-' + mark.place).append(button);
+        placeAlong(button, position(mark.price), width);
+      }
+      const scale = byId('slider-scale');
+      scale.replaceChildren();
+      for (const value of Compare.ticks(low, high, width < 420 ? 4 : 6)) {
+        const label = element('span', 'num', number(value, 0));
+        scale.append(label);
+        placeAlong(label, position(value), width);
       }
     }
 
-    function visibleLine(current, className) {
+    function renderQuickPrices() {
+      const box = byId('quick-prices');
+      const { low, high } = compareData.range;
+      const values = quickPrices.filter((price) => price >= low && price <= high);
+      const key = values.join('|');
+      if (box.dataset.key !== key) {
+        box.dataset.key = key;
+        box.replaceChildren(...values.map((price) => {
+          const button = element('button', 'num', number(price, 0));
+          button.type = 'button';
+          button.dataset.price = String(price);
+          return button;
+        }));
+        const now = element('button', '', '现价');
+        now.type = 'button';
+        now.dataset.price = 'now';
+        box.append(now);
+      }
+      for (const button of box.children) {
+        const value = button.dataset.price === 'now' ? compareData.mark : Number(button.dataset.price);
+        button.setAttribute('aria-pressed', String(Math.abs(value - sliderPrice) < 0.005));
+      }
+    }
+
+    function setSliderPrice(price) {
+      if (!compareData || !Number.isFinite(price)) return;
+      const { low, high } = compareData.range;
+      sliderPrice = Math.min(high, Math.max(low, price));
+      renderCompare();
+      renderPriceTable();
+      drawChart();
+    }
+
+    function renderPriceTable() {
+      const table = byId('price-table');
+      const heading = table.previousElementSibling;
+      table.hidden = heading.hidden = !compareData;
+      if (!compareData) return;
+      const body = table.tBodies[0];
+      if (body.rows.length !== tablePrices.length) {
+        body.replaceChildren();
+        for (const price of tablePrices) {
+          const row = body.insertRow();
+          row.tabIndex = 0;
+          row.dataset.price = String(price);
+          row.setAttribute('aria-label', '滑块跳到 ' + number(price, 0));
+          resultCell(row, '价格', number(price, 0), 'num');
+          resultCell(row, holdName, '', 'num right');
+          resultCell(row, planName, '', 'num right plan-col');
+          resultCell(row, '差多少', '', 'num right plan-col');
+        }
+      }
+      const showPlan = compareData.planState === 'ok' || compareData.planState === 'failed';
+      table.classList.toggle('no-plan', !showPlan);
+      tablePrices.forEach((price, index) => {
+        const row = body.rows[index];
+        const { hold, planned } = readings(price);
+        row.toggleAttribute('data-current', Math.abs(sliderPrice - price) < 0.005);
+        const [, holdCell, planCell, diffCell] = row.cells;
+        holdCell.textContent = hold.liquidated ? '爆仓' : number(hold.equity);
+        holdCell.classList.toggle('loss', hold.liquidated);
+        if (!planned) return;
+        planCell.textContent = planned.liquidated ? '爆仓' : number(planned.equity);
+        planCell.classList.toggle('loss', planned.liquidated);
+        const difference = planned.equity - hold.equity;
+        diffCell.textContent = Math.abs(difference) < 0.005 ? number(0) : signed(difference);
+        diffCell.classList.toggle('gain', difference >= 0.005);
+        diffCell.classList.toggle('loss', difference <= -0.005);
+      });
+    }
+
+    function visibleLine(current, className, low, high) {
       if (!current || current.liquidated) return null;
       const { liquidation, price, state, net } = current;
-      let low = 500;
-      let high = 2500;
       if (liquidation !== null) {
         if (liquidation < price) low = Math.max(low, liquidation);
         else high = Math.min(high, liquidation);
@@ -758,73 +1142,186 @@
     }
 
     function svgElement(name, attrs, value) {
-      const element = document.createElementNS('http://www.w3.org/2000/svg', name);
-      for (const [key, attr] of Object.entries(attrs)) element.setAttribute(key, attr);
-      if (value !== undefined) element.textContent = value;
-      return element;
+      const node = document.createElementNS('http://www.w3.org/2000/svg', name);
+      for (const [key, attr] of Object.entries(attrs)) node.setAttribute(key, attr);
+      if (value !== undefined) node.textContent = value;
+      return node;
     }
 
     function drawChart() {
-      if (!chartData) {
-        chart.replaceChildren();
+      document.querySelector('.legend').hidden = !compareData;
+      if (!compareData) {
+        chart.replaceChildren(element('p', 'empty', '先在上面填好仓位和余额'));
+        chartGeom = null;
+        renderCrosshair();
         return;
       }
       const width = Math.floor(chart.getBoundingClientRect().width);
       if (width < 120) return;
       const mobile = width < 490;
-      const height = mobile ? 218 : 280;
-      const { start, end } = chartData;
-      const lines = [visibleLine(start, 'start-line'), visibleLine(end, 'end-line')].filter(Boolean);
+      const { low, high } = compareData.range;
+      const end = compareData.planState === 'ok' ? compareData.end : null;
+      const lines = [visibleLine(compareData.start, 'start-line', low, high), visibleLine(end, 'end-line', low, high)]
+        .filter(Boolean);
       const max = Math.max(1, ...lines.flatMap(({ left, right }) => [left, right]));
-      const scale = 10 ** Math.floor(Math.log10(max));
-      const tickCount = mobile ? 2 : 4;
-      const tickStep = Math.ceil(max / scale / tickCount) * scale;
-      const topValue = tickStep * tickCount;
+      const step = Compare.niceStep(max / (mobile ? 3 : 4));
+      const topValue = Math.max(step, Math.ceil(max / step - 1e-9) * step);
       const tickLabel = (value) => {
         if (value >= 1e8) return number(value / 1e8, 1) + '亿';
         if (value >= 1e4) return number(value / 1e4, 1) + '万';
         return number(value, 0);
       };
-      const left = 12 + Math.max(3, tickLabel(topValue).length) * 8;
-      const right = width - 23;
-      const top = 31;
-      const bottom = height - 40;
-      const x = (price) => left + (price - 500) / 2000 * (right - left);
+      const left = 14 + Math.max(3, tickLabel(topValue).length) * 8;
+      const right = width - 22;
+      const x = (price) => left + (price - low) / (high - low) * (right - left);
+      const svg = svgElement('svg', { role: 'img',
+        'aria-label': '价格从 ' + number(low, 0) + ' 到 ' + number(high, 0) + ' 时，什么都不做和按计划走完的权益' });
+      chart.replaceChildren(svg);
+
+      const labels = [];
+      const addLabel = (price, text, kind) => {
+        if (Number.isFinite(price) && price >= low && price <= high) labels.push({ price, text, kind });
+      };
+      addLabel(compareData.mark, '现价 ' + number(compareData.mark), 'now');
+      addLabel(compareData.start.liquidation, '不动强平 ' + number(compareData.start.liquidation ?? 0), 'liq');
+      if (end) addLabel(end.liquidation, '计划强平 ' + number(end.liquidation ?? 0), 'liq');
+      const labelNodes = labels.map((label) => {
+        const node = svgElement('text', { class: 'chart-label label-' + label.kind + ' num' }, label.text);
+        svg.append(node);
+        return node;
+      });
+      const placement = Compare.placeLabels(labels.map((label, index) => ({
+        x: x(label.price), width: Math.ceil(labelNodes[index].getComputedTextLength()) + 2,
+      })), { min: left, max: width - 2 });
+      const laneHeight = 18;
+      const top = Math.max(30, 10 + placement.lanes * laneHeight + 12);
+      const bottom = top + (mobile ? 170 : 230);
+      const height = bottom + 40;
       const y = (value) => bottom - value / topValue * (bottom - top);
-      const svg = svgElement('svg', { viewBox: '0 0 ' + width + ' ' + height, role: 'img',
-        'aria-label': '价格从 500 到 2500 时的起点权益和计划后权益' });
-      svg.append(svgElement('text', { x: left, y: 16 }, '权益'));
-      for (let index = 0; index <= tickCount; index++) {
-        const value = index * tickStep;
-        const offset = y(value);
-        svg.append(svgElement('line', { x1: left, y1: offset, x2: right, y2: offset, class: 'grid-line' }),
-          svgElement('text', { x: left - 7, y: offset + 4, 'text-anchor': 'end', class: 'num' }, tickLabel(value)));
+      svg.setAttribute('viewBox', '0 0 ' + width + ' ' + height);
+
+      const back = svgElement('g', {});
+      svg.prepend(back);
+      back.append(svgElement('text', { x: left - 8, y: top - 12, 'text-anchor': 'end', class: 'axis-name' }, '权益'));
+      for (let value = 0; value <= topValue + step * 1e-9; value += step) {
+        back.append(svgElement('line', { x1: left, y1: y(value), x2: right, y2: y(value), class: 'grid-line' }),
+          svgElement('text', { x: left - 7, y: y(value) + 4, 'text-anchor': 'end', class: 'num' }, tickLabel(value)));
       }
-      const prices = mobile ? [500, 1500, 2500] : [500, 900, 1300, 1700, 2100, 2500];
-      for (const price of prices) {
-        svg.append(svgElement('line', { x1: x(price), y1: bottom, x2: x(price), y2: bottom + 4, class: 'grid-line' }),
+      for (const price of Compare.ticks(low, high, mobile ? 4 : 6)) {
+        back.append(svgElement('line', { x1: x(price), y1: bottom, x2: x(price), y2: bottom + 4, class: 'grid-line' }),
           svgElement('text', { x: x(price), y: bottom + 19, 'text-anchor': 'middle', class: 'num' }, number(price, 0)));
       }
-      svg.append(svgElement('text', { x: right, y: height - 3, 'text-anchor': 'end' }, '价格'));
-      for (const line of lines) {
-        const attributes = { x1: x(line.low), y1: y(line.left), x2: x(line.high), y2: y(line.right),
-          class: 'chart-line ' + line.className };
-        if (line.className === 'end-line' && start === end) attributes['stroke-dasharray'] = '6 5';
-        svg.append(svgElement('line', attributes));
-      }
-      const points = lines.map((line) => line.marker).filter(Boolean);
-      if (points.length === 2 && points[0].price === points[1].price && points[0].value === points[1].value) points.pop();
-      points.forEach((point, index) => {
-        const cx = x(point.price);
-        const cy = y(point.value);
-        const nearOther = index === 1 && Math.abs(x(points[0].price) - cx) < 100
-          && Math.abs(y(points[0].value) - cy) < 19;
-        const anchor = cx > width - 107 ? 'end' : 'start';
-        svg.append(svgElement('circle', { cx, cy, r: 4, class: 'chart-dot' }),
-          svgElement('text', { x: cx + (anchor === 'end' ? -7 : 7), y: cy - (nearOther ? 23 : 8),
-            'text-anchor': anchor, class: 'chart-label num' }, '强平 ' + number(point.price)));
+      back.append(svgElement('line', { x1: left, y1: bottom, x2: right, y2: bottom, class: 'axis-line' }),
+        svgElement('text', { x: right, y: bottom + 37, 'text-anchor': 'end', class: 'axis-name' }, '价格'));
+
+      labels.forEach((label, index) => {
+        const place = placement.placed[index];
+        const baseline = top - 12 - place.lane * laneHeight;
+        const node = labelNodes[index];
+        node.setAttribute('x', place.left + 1);
+        node.setAttribute('y', baseline);
+        back.append(svgElement('line', { x1: x(label.price), y1: baseline + 5, x2: x(label.price), y2: bottom,
+          class: 'chart-guide guide-' + label.kind }));
       });
-      chart.replaceChildren(svg);
+
+      back.append(svgElement('line', { x1: x(sliderPrice), y1: top, x2: x(sliderPrice), y2: bottom, class: 'slider-line' }));
+      for (const line of lines) {
+        back.append(svgElement('line', { x1: x(line.low), y1: y(line.left), x2: x(line.high), y2: y(line.right),
+          class: 'chart-line ' + line.className }));
+      }
+      for (const line of lines) {
+        if (line.marker) back.append(svgElement('circle', { cx: x(line.marker.price), cy: y(line.marker.value), r: 4, class: 'chart-dot' }));
+      }
+      const cross = svgElement('g', { class: 'crosshair' });
+      cross.append(svgElement('line', { y1: top, y2: bottom, class: 'cross-line' }),
+        svgElement('circle', { r: 5, class: 'cross-dot start-dot' }), svgElement('circle', { r: 5, class: 'cross-dot end-dot' }));
+      svg.append(cross);
+      chartGeom = {
+        width, mobile, left, right, top, bottom, x, y,
+        invert: (px) => low + (px - left) / (right - left) * (high - low),
+      };
+      renderCrosshair();
+    }
+
+    function readoutGroup(name, reading, plan) {
+      const group = element('div', 'readout-group' + (plan ? ' plan' : ''));
+      group.append(element('h4', '', name));
+      if (plan && compareData.planState === 'failed') {
+        group.append(element('p', 'loss', compareData.failedAt === 0 ? '起点已爆仓'
+          : '第 ' + compareData.failedAt + ' 步就爆仓了'));
+      } else if (reading.liquidated) {
+        group.append(element('p', 'loss', '已爆仓'));
+      } else {
+        group.append(cardRows([
+          ['权益', number(reading.equity)],
+          ['余额', number(reading.balance)],
+          ['浮动盈亏', signed(reading.floating), tone(reading.floating)],
+          ['离强平', gapText(reading), reading.gapPercent !== null && reading.gapPercent < 10 ? 'loss' : ''],
+        ]));
+      }
+      return group;
+    }
+
+    function fillReadout(container, price) {
+      const { hold, planned } = readings(price);
+      const title = element('p', 'readout-title num', '价格 ' + number(price));
+      const relative = relativeText(price, compareData.mark);
+      if (relative) title.append(element('span', 'saved-info', ' · ' + relative));
+      const groups = element('div', 'readout-groups');
+      groups.append(readoutGroup(holdName, hold, false));
+      const parts = [title, groups];
+      if (planned) {
+        groups.append(readoutGroup(planName, planned, true));
+        const [label, value, color] = diffParts(hold, planned);
+        const line = element('p', 'readout-diff', label + ' ');
+        line.append(element('span', 'num ' + color, value));
+        parts.push(line);
+      }
+      container.replaceChildren(...parts);
+    }
+
+    function renderCrosshair() {
+      const tip = byId('chart-tip');
+      const readout = byId('chart-readout');
+      const cross = chart.querySelector('.crosshair');
+      if (!compareData || !chartGeom || !cross) {
+        tip.hidden = readout.hidden = true;
+        return;
+      }
+      const active = hoverPrice !== null;
+      cross.style.display = active ? '' : 'none';
+      if (active) {
+        const px = chartGeom.x(hoverPrice);
+        const [line, startDot, endDot] = cross.children;
+        line.setAttribute('x1', px);
+        line.setAttribute('x2', px);
+        const { hold, planned } = readings(hoverPrice);
+        for (const [dot, reading] of [[startDot, hold], [endDot, compareData.planState === 'ok' ? planned : null]]) {
+          const visible = reading && !reading.liquidated;
+          dot.style.display = visible ? '' : 'none';
+          if (visible) {
+            dot.setAttribute('cx', px);
+            dot.setAttribute('cy', chartGeom.y(reading.equity));
+          }
+        }
+      }
+      if (chartGeom.mobile) {
+        tip.hidden = true;
+        readout.hidden = false;
+        fillReadout(readout, active ? hoverPrice : sliderPrice);
+        return;
+      }
+      readout.hidden = true;
+      tip.hidden = !active;
+      if (!active) return;
+      fillReadout(tip, hoverPrice);
+      const px = chartGeom.x(hoverPrice);
+      const size = tip.offsetWidth;
+      let position = px + 14;
+      if (position + size > chartGeom.width - 2) position = px - 14 - size;
+      tip.style.left = Math.max(2, position) + 'px';
+      const chartHeight = chart.getBoundingClientRect().height;
+      tip.style.top = Math.max(2, Math.min(chartGeom.top, chartHeight - tip.offsetHeight - 4)) + 'px';
     }
 
     function calculate(values, stepsToRun) {
@@ -886,10 +1383,21 @@
       renderQuote();
       renderAccount(values, mark);
       renderResults(run, pending, parsed);
-      chartData = run ? { start: run.start, end } : null;
-      byId('end-legend').hidden = !end;
-      notice('chart-note', failed ? '计划已爆仓，没有走完后的仓位。' : '');
-      renderPriceTables(run?.start, end, values?.margin / 100, failed);
+      compareData = run ? buildCompare(run, parsed, pending, values.margin / 100) : null;
+      if (compareData) {
+        if (resetSlider || sliderPrice === null) {
+          sliderPrice = compareData.defaultPrice;
+          resetSlider = false;
+        }
+        sliderPrice = Math.min(compareData.range.high, Math.max(compareData.range.low, sliderPrice));
+      }
+      const planState = compareData?.planState;
+      byId('end-legend').hidden = planState !== 'ok';
+      notice('chart-note', planState === 'failed'
+        ? (run.failedAt === 0 ? '起点已爆仓。' : '计划第 ' + run.failedAt + ' 步就爆仓了，没有“按计划走完”这条线。')
+        : planState === 'pending' ? '计划还没填完，图里只有“什么都不做”。' : '');
+      renderCompare();
+      renderPriceTable();
       drawChart();
       validToSave = Boolean(values) && !pending;
       updateSaveButton();
@@ -974,6 +1482,7 @@
     }
 
     function showWork(source) {
+      resetSlider = true;
       account = { leverage: '100', ...source.account };
       steps = source.steps.map((step) => ({ ...step }));
       manualPrice = source.manualPrice;
@@ -995,7 +1504,7 @@
       byId('saved-live').hidden = false;
       byId('saved-opened').hidden = false;
       showWork({ ...entry, manualPrice: true });
-      byId('result-title').scrollIntoView({ block: 'start' });
+      byId('compare-title').scrollIntoView({ block: 'start' });
     }
 
     function clearConfirmation(id) {
@@ -1164,6 +1673,7 @@
       const button = event.target.closest('button[data-example]');
       if (!button) return;
       steps = makeExample(Number(button.dataset.example));
+      resetSlider = true;
       renderPlan();
       update();
     });
@@ -1178,8 +1688,69 @@
     byId('add').addEventListener('click', () => addStep('price'));
     byId('clear').addEventListener('click', () => {
       steps = [];
+      resetSlider = true;
       renderPlan();
       update();
+    });
+
+    slider.addEventListener('input', () => setSliderPrice(Math.round(Number(slider.value))));
+    byId('quick-prices').addEventListener('click', (event) => {
+      const button = event.target.closest('button[data-price]');
+      if (button) setSliderPrice(button.dataset.price === 'now' ? compareData?.mark : Number(button.dataset.price));
+    });
+    byId('slider').addEventListener('click', (event) => {
+      const button = event.target.closest('.slider-mark');
+      if (button) setSliderPrice(Number(button.dataset.price));
+    });
+    const priceRows = byId('price-table').tBodies[0];
+    priceRows.addEventListener('click', (event) => {
+      const row = event.target.closest('tr[data-price]');
+      if (row) setSliderPrice(Number(row.dataset.price));
+    });
+    priceRows.addEventListener('keydown', (event) => {
+      const row = event.target.closest('tr[data-price]');
+      if (!row || (event.key !== 'Enter' && event.key !== ' ')) return;
+      event.preventDefault();
+      setSliderPrice(Number(row.dataset.price));
+    });
+
+    let pointerStart = null;
+    function chartPrice(event) {
+      if (!chartGeom || !compareData) return null;
+      const rect = chart.getBoundingClientRect();
+      const px = (event.clientX - rect.left) * (chartGeom.width / rect.width);
+      if (px < chartGeom.left - 12 || px > chartGeom.right + 12) return null;
+      const { low, high } = compareData.range;
+      return Math.round(Math.min(high, Math.max(low, chartGeom.invert(px))));
+    }
+    function hoverAt(price) {
+      hoverPrice = price;
+      renderCrosshair();
+    }
+    chart.addEventListener('pointerdown', (event) => {
+      pointerStart = { x: event.clientX, y: event.clientY };
+      if (event.pointerType !== 'mouse') hoverAt(chartPrice(event));
+    });
+    chart.addEventListener('pointermove', (event) => {
+      if (event.pointerType === 'mouse' || pointerStart) hoverAt(chartPrice(event));
+    });
+    chart.addEventListener('pointerup', (event) => {
+      const tap = pointerStart && Math.hypot(event.clientX - pointerStart.x, event.clientY - pointerStart.y) < 8;
+      pointerStart = null;
+      const price = chartPrice(event);
+      if (event.pointerType !== 'mouse') hoverPrice = null;
+      if (tap && price !== null) setSliderPrice(price);
+      else renderCrosshair();
+    });
+    chart.addEventListener('pointercancel', () => {
+      pointerStart = null;
+      hoverAt(null);
+    });
+    chart.addEventListener('pointerleave', (event) => {
+      if (event.pointerType === 'mouse') {
+        pointerStart = null;
+        hoverAt(null);
+      }
     });
 
     renderPlan();
@@ -1208,6 +1779,7 @@
     new ResizeObserver(([entry]) => {
       if (entry.contentRect.width !== observedWidth) {
         observedWidth = entry.contentRect.width;
+        layoutSlider();
         drawChart();
       }
     }).observe(chart);
