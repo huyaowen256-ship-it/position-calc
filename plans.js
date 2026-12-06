@@ -3,7 +3,9 @@ const Plans = (() => {
   const maxSteps = 60;
   const accountKeys = ['balance', 'longQty', 'longAvg', 'shortQty', 'shortAvg', 'price', 'fee', 'margin'];
   const stepKeys = ['price', 'operation', 'quantity'];
-  const operations = new Set(['addLong', 'closeLong', 'addShort', 'closeShort', 'price', 'deposit']);
+  const operations = new Set(['addLong', 'closeLong', 'addShort', 'closeShort', 'price', 'deposit', 'trailShort', 'trailLong']);
+  // 追踪止盈多出来的两格：回调比例、最低/最高到哪。旧计划没有这两格，照样有效。
+  const optionalStepKeys = ['callback', 'extreme'];
   const messages = {
     local: '只存在这台设备的浏览器里',
     connecting: '正在连接…',
@@ -31,13 +33,24 @@ const Plans = (() => {
     return Object.fromEntries(keys.map((key) => [key, object[key]]));
   }
 
+  function validStep(step) {
+    return hasStrings(step, stepKeys) && operations.has(step.operation)
+      && optionalStepKeys.every((key) => !Object.hasOwn(step, key) || typeof step[key] === 'string');
+  }
+
+  function copyStep(step) {
+    const copy = copyFields(step, stepKeys);
+    for (const key of optionalStepKeys) if (Object.hasOwn(step, key)) copy[key] = step[key];
+    return copy;
+  }
+
   function validate(body) {
     if (!body || typeof body.name !== 'string' || !body.name || body.name !== normalizeName(body.name)
       || !Number.isFinite(body.savedAt) || !Number.isFinite(new Date(body.savedAt).getTime())
       || !hasStrings(body.account, accountKeys)
       || (Object.hasOwn(body.account, 'leverage') && typeof body.account.leverage !== 'string')
       || !Array.isArray(body.steps) || body.steps.length > maxSteps
-      || !Array.from(body.steps).every((step) => hasStrings(step, stepKeys) && operations.has(step.operation))) {
+      || !Array.from(body.steps).every(validStep)) {
       return null;
     }
     const account = copyFields(body.account, accountKeys);
@@ -46,7 +59,7 @@ const Plans = (() => {
       name: body.name,
       savedAt: body.savedAt,
       account,
-      steps: body.steps.map((step) => copyFields(step, stepKeys)),
+      steps: body.steps.map(copyStep),
     };
   }
 

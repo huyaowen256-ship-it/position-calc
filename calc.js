@@ -27,14 +27,36 @@ const Calc = (() => {
     };
   }
 
-  function applyStep(state, { operation, price, quantity }, feeRate) {
+  // 追踪止盈：price 是激活价，extreme 是激活后最低跌到（平空）或最高涨到（平多），为空就按激活价，
+  // callback 是回调比例（小数）。从 extreme 回调这么多就按触发价平仓。
+  const isTrail = (operation) => operation === 'trailShort' || operation === 'trailLong';
+
+  function trailPrices({ operation, price, extreme, callback }) {
+    const turn = extreme ?? price;
+    return {
+      activation: price,
+      extreme: turn,
+      trigger: operation === 'trailShort' ? turn * (1 + callback) : turn * (1 - callback),
+    };
+  }
+
+  // 这一步价格要走过的点，最后一个是成交价。
+  function pathOf(step) {
+    if (!isTrail(step.operation)) return [step.price];
+    const { activation, extreme, trigger } = trailPrices(step);
+    return [activation, extreme, trigger];
+  }
+
+  function applyStep(state, step, feeRate) {
+    const { operation, quantity } = step;
     if (operation === 'price') return state;
     const next = { ...state };
     if (operation === 'deposit') {
       next.balance += quantity;
       return next;
     }
-    const isLong = operation === 'addLong' || operation === 'closeLong';
+    const price = isTrail(operation) ? trailPrices(step).trigger : step.price;
+    const isLong = operation === 'addLong' || operation === 'closeLong' || operation === 'trailLong';
     const qtyKey = isLong ? 'longQty' : 'shortQty';
     const avgKey = isLong ? 'longAvg' : 'shortAvg';
     const held = state[qtyKey];
@@ -63,17 +85,29 @@ const Calc = (() => {
     let failedAt = start.liquidated ? 0 : null;
     const results = steps.map((step, index) => {
       if (failedAt !== null) return { status: 'stopped', equity: 0 };
-      if (crosses(current.liquidation, current.price, step.price)) {
-        failedAt = index + 1;
-        return { status: 'liquidated', at: current.liquidation, equity: 0 };
+      const path = pathOf(step);
+      let from = current.price;
+      for (const point of path) {
+        if (crosses(current.liquidation, from, point)) {
+          failedAt = index + 1;
+          return { status: 'liquidated', at: current.liquidation, equity: 0 };
+        }
+        from = point;
       }
-      const next = applyStep(current.state, step, feeRate);
-      current = snapshot(next, step.price, maintenanceRate);
+      const fill = path.at(-1);
+      const before = current.state;
+      const next = applyStep(before, step, feeRate);
+      current = snapshot(next, fill, maintenanceRate);
       if (current.liquidated) {
         failedAt = index + 1;
-        return { ...current, status: 'liquidated', at: step.price, equity: 0 };
+        return { ...current, status: 'liquidated', at: fill, equity: 0 };
       }
-      return { ...current, status: 'ok' };
+      const extra = isTrail(step.operation) ? {
+        trail: trailPrices(step),
+        closed: (step.operation === 'trailShort' ? before.shortQty - next.shortQty : before.longQty - next.longQty),
+        realized: next.balance - before.balance,
+      } : {};
+      return { ...current, status: 'ok', ...extra };
     });
     return {
       start,
@@ -92,7 +126,7 @@ const Calc = (() => {
     return { liquidated: target.liquidated, equity: target.liquidated ? 0 : target.equity };
   }
 
-  return { equity, liquidationPrice, snapshot, applyStep, runPlan, atPrice };
+  return { equity, liquidationPrice, snapshot, applyStep, runPlan, atPrice, isTrail, trailPrices, pathOf };
 })();
 
 Calc.accountView = function accountView(state, mark, { leverage, maintenanceRate }) {

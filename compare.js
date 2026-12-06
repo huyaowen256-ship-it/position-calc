@@ -109,7 +109,29 @@ const Compare = (() => {
     return { lanes: Math.max(...best.placed.map((entry) => entry.lane)) + 1, placed: best.placed };
   }
 
-  return { range, at, niceStep, ticks, placeLabels };
+  // 追踪止盈：激活后最低（平多是最高）分别到几个价位时，在哪里平、平多少、落袋多少。
+  // state 是这一步之前的仓位，step 里 price 是激活价，callback 是小数，extreme 是自己填的最低/最高（可为空）。
+  function trailRows(state, step, feeRate) {
+    const short = step.operation === 'trailShort';
+    const chosen = step.extreme ?? step.price;
+    const values = [0, 0.05, 0.1, 0.15, 0.2].map((offset) => step.price * (short ? 1 - offset : 1 + offset));
+    if (!values.some((value) => Math.abs(value - chosen) < 0.005)) values.push(chosen);
+    values.sort((a, b) => (short ? b - a : a - b));
+    const held = short ? state.shortQty : state.longQty;
+    return values.map((extreme) => {
+      const probe = { ...step, extreme };
+      const next = Calc.applyStep(state, probe, feeRate);
+      return {
+        extreme,
+        trigger: Calc.trailPrices(probe).trigger,
+        closed: held - (short ? next.shortQty : next.longQty),
+        realized: next.balance - state.balance,
+        chosen: Math.abs(extreme - chosen) < 0.005,
+      };
+    });
+  }
+
+  return { range, at, niceStep, ticks, placeLabels, trailRows };
 })();
 
 if (typeof module !== 'undefined') module.exports = Compare;

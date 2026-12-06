@@ -130,6 +130,14 @@
       border-radius: 10px;
     }
     .step strong { align-self: center; font-size: 14px; }
+    .trail-fields { grid-column: 2 / 4; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .trail-detail { grid-column: 1 / -1; padding: 9px 11px; border-radius: 8px; background: var(--quiet); font-size: 13px; }
+    .trail-detail > p + table { margin-top: 6px; }
+    .trail-table { max-width: 560px; font-size: 13px; }
+    .trail-table :is(th, td) { padding: 5px 4px; }
+    .trail-table small { color: var(--muted); font-size: 12px; }
+    .trail-table tr[data-chosen] td { font-weight: 700; }
+    .trail-table .chosen-tag { display: block; color: var(--ink); }
     .actions { display: flex; gap: 8px; margin-top: 12px; }
     button:disabled { color: var(--muted); background: var(--quiet); border-color: var(--border); cursor: default; }
     .saved-form { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
@@ -323,7 +331,9 @@
       .examples button { flex: 1 1 auto; padding-inline: 8px; }
       .step { grid-template-columns: 1fr .95fr 1.25fr; padding: 6px 8px 8px; gap: 4px; }
       .step strong { grid-column: 1 / 3; }
-      .step button { grid-column: 3; grid-row: 1; justify-self: end; }
+      .step > button { grid-column: 3; grid-row: 1; justify-self: end; }
+      .trail-fields { grid-column: 1 / -1; }
+      .step.is-trail :is(.operation-field, .trail-fields) { grid-column: 2 / 4; }
       .step select { padding-inline: 4px; }
       .step input { padding-inline: 4px; }
       .step input::placeholder { font-size: 13px; }
@@ -381,10 +391,12 @@
         <button type="button" data-example="1">空单拿到 1000 再翻多</button>
         <button type="button" data-example="2">加空后先涨</button>
         <button type="button" data-example="3">翻多前加余额</button>
+        <button type="button" data-example="4">追踪止盈平空后翻多</button>
       </div>
       <ol class="plan-list" id="plan"></ol>
       <div class="actions">
         <button class="primary" type="button" id="add">加一步</button>
+        <button type="button" id="add-trail">加追踪止盈</button>
         <button type="button" id="clear">清空</button>
       </div>
       <p class="notice loss" id="plan-error" hidden></p>
@@ -477,6 +489,7 @@
         <li>保存的计划只存起点和步骤，打开时按现在的算法重新计算。</li>
         <li>价格用的是交易软件公开的标记价格；连不上时请手填。</li>
         <li>加余额只是模拟往合约账户转钱，不扣手续费。</li>
+        <li>追踪止盈：平空时价格跌到激活价后开始盯最低价，从最低价反弹回调比例就平；平多反过来，盯最高价、回落就平。这里按正好在触发价成交、扣吃单手续费算，实际成交可能有偏差。“最低跌到”“最高涨到”要自己估，所以每个追踪止盈步骤下面列了几档对照。</li>
         <li>拖动对比和图里的“什么都不做”是现在的仓位一直不动；“按计划走完”是把上面的步骤全部做完后的仓位，再看价格到这里时的样子。</li>
       </ul>
     </footer>
@@ -494,15 +507,21 @@
       balance: '', longQty: '', longAvg: '', shortQty: '', shortAvg: '', price: '', fee: '0.05', margin: '0.5',
     };
     const positionFields = [['short', '空'], ['long', '多']];
-    const operations = { addLong: '加多', closeLong: '平多', addShort: '加空', closeShort: '平空', price: '只看价格', deposit: '加余额' };
+    const operations = {
+      addLong: '加多', closeLong: '平多', addShort: '加空', closeShort: '平空',
+      trailShort: '追踪止盈平空', trailLong: '追踪止盈平多', price: '只看价格', deposit: '加余额',
+    };
     const examples = [
       [['1591.51', 'addShort', '2'], ['1300', 'closeShort', '2.959'], ['1000', 'closeShort', ''], ['1000', 'addLong', '2']],
       [['1591.51', 'addShort', '2'], ['1000', 'closeShort', ''], ['1000', 'addLong', '2']],
       [['1591.51', 'addShort', '2'], ['1900', 'price', '']],
       [['1591.51', 'addShort', '2'], ['1000', 'closeShort', ''], ['1000', 'deposit', '500'], ['1000', 'addLong', '2']],
+      [['1591.51', 'addShort', '2'], ['1300', 'trailShort', '', { callback: '3', extreme: '1000' }], ['1030', 'addLong', '2']],
     ];
     const storageKey = 'eth-position-calculator';
-    const makeExample = (index) => examples[index].map(([price, operation, quantity]) => ({ price, operation, quantity }));
+    const makeExample = (index) => examples[index]
+      .map(([price, operation, quantity, extra]) => ({ price, operation, quantity, ...extra }));
+    const isTrail = (operation) => operation === 'trailShort' || operation === 'trailLong';
     let account = { ...defaults, leverage: '100' };
     let steps = config.examples ? makeExample(0) : [];
     let manualPrice = false;
@@ -515,7 +534,8 @@
         };
       }
       if (Array.isArray(saved?.steps) && saved.steps.every((step) => step && Object.hasOwn(operations, step.operation)
-        && typeof step.price === 'string' && typeof step.quantity === 'string')) {
+        && typeof step.price === 'string' && typeof step.quantity === 'string'
+        && ['callback', 'extreme'].every((key) => step[key] === undefined || typeof step[key] === 'string'))) {
         steps = saved.steps;
       }
       manualPrice = saved?.manualPrice === true;
@@ -529,6 +549,8 @@
     let livePrice = null;
     let receivedAt = 0;
     let lastUpdate = -Infinity;
+    // 计划走到最后一步时的仓位，“加追踪止盈”按它决定平空还是平多。
+    let planEndState = null;
     let priceUpdateTimer;
     const holdName = '什么都不做';
     const planName = '按计划走完';
@@ -546,7 +568,7 @@
     }).format(value === 0 ? 0 : value);
     const netText = (value) => Math.abs(value) < 1e-12
       ? '无净持仓' : (value > 0 ? '净多 ' : '净空 ') + number(Math.abs(value), 3);
-    const isClose = (operation) => operation === 'closeLong' || operation === 'closeShort';
+    const isClose = (operation) => operation === 'closeLong' || operation === 'closeShort' || isTrail(operation);
     const inputNumber = (raw) => /^-?(?:\d+(?:\.\d*)?|\.\d+)$/.test(raw.trim()) ? Number(raw) : NaN;
 
     function save() {
@@ -671,13 +693,37 @@
         operation.value = step.operation;
         const quantity = decimalInput(step.quantity);
         quantity.dataset.field = 'quantity';
+        const priceField = field('价格', price);
+        const callback = decimalInput(step.callback ?? '');
+        callback.dataset.field = 'callback';
+        callback.placeholder = '必填';
+        const extreme = decimalInput(step.extreme ?? '');
+        extreme.dataset.field = 'extreme';
+        extreme.placeholder = '留空＝激活价';
+        const extremeField = field('', extreme);
+        const trailFields = document.createElement('div');
+        trailFields.className = 'trail-fields';
+        trailFields.append(field('回调多少 %', callback), extremeField);
+        const detail = document.createElement('div');
+        detail.className = 'trail-detail';
         const refreshQuantity = () => {
           quantity.placeholder = step.operation === 'deposit' ? '多少 USDT' : isClose(step.operation) ? '留空＝全部' : '';
           quantity.disabled = step.operation === 'price';
+          const trail = isTrail(step.operation);
+          priceField.firstChild.textContent = trail ? '激活价' : '价格';
+          trailFields.hidden = detail.hidden = !trail;
+          row.classList.toggle('is-trail', trail);
+          extremeField.firstChild.textContent = step.operation === 'trailLong' ? '最高涨到' : '最低跌到';
+          if (trail) {
+            step.callback ??= '';
+            step.extreme ??= '';
+          }
         };
         refreshQuantity();
         price.addEventListener('input', () => { step.price = price.value; update(); });
         quantity.addEventListener('input', () => { step.quantity = quantity.value; update(); });
+        callback.addEventListener('input', () => { step.callback = callback.value; update(); });
+        extreme.addEventListener('input', () => { step.extreme = extreme.value; update(); });
         operation.addEventListener('change', () => {
           step.operation = operation.value;
           refreshQuantity();
@@ -693,7 +739,9 @@
           update();
           (plan.children[Math.min(index, steps.length - 1)]?.querySelector('button') || byId('add')).focus();
         });
-        row.append(title, field('价格', price), field('操作', operation), field('数量', quantity), remove);
+        const operationField = field('操作', operation);
+        operationField.classList.add('operation-field');
+        row.append(title, priceField, operationField, field('数量', quantity), remove, trailFields, detail);
         plan.append(row);
       });
     }
@@ -725,19 +773,33 @@
 
     function readPlan(source, startPrice, markInputs = true) {
       let firstInvalid = -1;
-      const parsed = source.map(({ price, operation, quantity }, index) => {
+      const parsed = source.map(({ price, operation, quantity, callback = '', extreme = '' }, index) => {
         const parsedPrice = price.trim() ? inputNumber(price) : startPrice;
         const parsedQuantity = operation === 'price' || (isClose(operation) && !quantity.trim())
           ? null : inputNumber(quantity);
         const validPrice = Number.isFinite(parsedPrice) && parsedPrice > 0;
         const validQuantity = parsedQuantity === null || (Number.isFinite(parsedQuantity) && parsedQuantity > 0);
+        const step = { price: parsedPrice, operation, quantity: parsedQuantity };
+        let validCallback = true;
+        let validExtreme = true;
+        if (isTrail(operation)) {
+          const percent = inputNumber(callback);
+          validCallback = Number.isFinite(percent) && percent > 0 && percent < 100;
+          step.callback = percent / 100;
+          step.extreme = extreme.trim() ? inputNumber(extreme) : null;
+          // 平空要等价格往下走，最低价不能高于激活价；平多反过来。
+          validExtreme = step.extreme === null || (Number.isFinite(step.extreme) && step.extreme > 0
+            && (!validPrice || (operation === 'trailShort' ? step.extreme <= parsedPrice : step.extreme >= parsedPrice)));
+        }
         if (markInputs) {
           const row = plan.children[index];
           row.querySelector('[data-field="price"]').setAttribute('aria-invalid', String(!validPrice && Boolean(price.trim())));
           row.querySelector('[data-field="quantity"]').setAttribute('aria-invalid', String(!validQuantity));
+          row.querySelector('[data-field="callback"]').setAttribute('aria-invalid', String(!validCallback && Boolean(callback.trim())));
+          row.querySelector('[data-field="extreme"]').setAttribute('aria-invalid', String(!validExtreme));
         }
-        if ((!validPrice || !validQuantity) && firstInvalid < 0) firstInvalid = index;
-        return { price: parsedPrice, operation, quantity: parsedQuantity };
+        if ((!validPrice || !validQuantity || !validCallback || !validExtreme) && firstInvalid < 0) firstInvalid = index;
+        return step;
       });
       return { parsed, firstInvalid };
     }
@@ -835,10 +897,16 @@
         const step = parsed[index];
         const row = body.insertRow();
         resultCell(row, '步骤', '第 ' + (index + 1) + ' 步');
-        resultCell(row, '价格', Number.isFinite(step.price) && step.price > 0 ? number(step.price) : '—', 'num right');
+        const fill = result.status === 'ok' && result.trail ? result.trail.trigger : step.price;
+        resultCell(row, '价格', Number.isFinite(fill) && fill > 0 ? number(fill) : '—', 'num right');
         const operationLabel = operations[step.operation];
         const showAmount = step.operation === 'deposit' && Number.isFinite(step.quantity) && step.quantity > 0;
-        resultCell(row, '操作', showAmount ? operationLabel + ' ' + number(step.quantity, 20, 0) : operationLabel);
+        let operationText = showAmount ? operationLabel + ' ' + number(step.quantity, 20, 0) : operationLabel;
+        if (isTrail(step.operation) && Number.isFinite(step.callback)) {
+          operationText += ' · 激活 ' + number(step.price) + ' · 回调 ' + number(step.callback * 100, 2, 0) + '% · '
+            + (step.operation === 'trailLong' ? '最高 ' : '最低 ') + number(step.extreme ?? step.price);
+        }
+        resultCell(row, '操作', operationText);
         if (result.status !== 'ok') {
           row.className = 'failed';
           const message = result.status === 'liquidated' ? '在 ' + number(result.at) + ' 爆仓' : '已爆仓';
@@ -893,7 +961,8 @@
       const planState = failed ? 'failed' : pending ? 'pending' : steps.length ? 'ok' : 'none';
       const end = planState === 'ok' ? run.final : null;
       const mark = run.start.price;
-      const stepPrices = parsed.map((step) => step.price).filter((price) => Number.isFinite(price) && price > 0);
+      const stepPrices = parsed.flatMap((step) => (isTrail(step.operation) ? Calc.pathOf(step) : [step.price]))
+        .filter((price) => Number.isFinite(price) && price > 0);
       const liquidations = [run.start.liquidation, end?.liquidation].filter((value) => Number.isFinite(value));
       let failText = '';
       if (failed) {
@@ -1363,6 +1432,91 @@
       }, Math.max(0, 500 - (performance.now() - lastUpdate)));
     }
 
+    // inRow：写在这一步自己下面时，不用再说“第几步”。
+    function planErrorText(index, inRow = false) {
+      const step = steps[index];
+      const label = inRow ? '' : '第 ' + (index + 1) + ' 步';
+      const its = inRow ? '' : label + '的';
+      if (!isTrail(step.operation)) return '请检查' + its + '价格和数量。';
+      const callback = (step.callback ?? '').trim();
+      const percent = inputNumber(callback);
+      if (!callback) return inRow ? '填好回调多少 %，这里会算出在哪平、落袋多少。' : label + '还要填回调多少 %。';
+      if (!(percent > 0 && percent < 100)) return its + '回调要在 0 到 100 % 之间。';
+      const short = step.operation === 'trailShort';
+      const extreme = (step.extreme ?? '').trim();
+      const activation = step.price.trim() ? inputNumber(step.price) : effectivePrice();
+      const value = inputNumber(extreme);
+      if (extreme && !(value > 0)) return '请检查' + its + (short ? '最低跌到。' : '最高涨到。');
+      if (extreme && activation > 0 && (short ? value > activation : value < activation)) {
+        return its + (short ? '最低跌到不能高于激活价。' : '最高涨到不能低于激活价。');
+      }
+      return '请检查' + its + '激活价和数量。';
+    }
+
+    // 每个追踪止盈步骤下面：一句话讲清什么时候平，再列几个最低（最高）价下在哪平、落袋多少。
+    function renderTrailDetails(run, parsed, firstInvalid, values) {
+      steps.forEach((source, index) => {
+        if (!isTrail(source.operation)) return;
+        const detail = plan.children[index]?.querySelector('.trail-detail');
+        if (!detail) return;
+        const step = parsed[index];
+        const short = source.operation === 'trailShort';
+        const side = short ? '空单' : '多单';
+        const say = (text, className = '') => detail.replaceChildren(element('p', className, text));
+        if (!run) return say('先在上面填好仓位和余额。');
+        if (run.failedAt !== null && run.failedAt <= index) {
+          return say(run.failedAt === 0 ? '起点已爆仓。' : '前面第 ' + run.failedAt + ' 步已经爆仓，这一步不再算。', 'loss');
+        }
+        if (firstInvalid >= 0 && firstInvalid <= index) {
+          return say(firstInvalid === index ? planErrorText(index, true) : '前面的步骤还没填完。', firstInvalid === index && (source.callback ?? '').trim() ? 'loss' : '');
+        }
+        const result = run.results[index];
+        if (result.status !== 'ok') {
+          return say('还没平掉，价格走到 ' + number(result.at) + ' 就先爆仓了。', 'loss');
+        }
+        const before = index === 0 ? run.start.state : run.results[index - 1].state;
+        if ((short ? before.shortQty : before.longQty) <= 1e-12) return say('这时候没有' + side + '可平。');
+        const percent = number(step.callback * 100, 2, 0);
+        const { activation, extreme, trigger } = result.trail;
+        const intro = short
+          ? '价格跌到 ' + number(activation) + ' 后开始盯最低价，从最低价反弹 ' + percent + '% 就平空；没跌到 ' + number(activation) + ' 就不会开始。'
+          : '价格涨到 ' + number(activation) + ' 后开始盯最高价，从最高价回落 ' + percent + '% 就平多；没涨到 ' + number(activation) + ' 就不会开始。';
+        const assumed = step.extreme === null
+          ? (short ? '最低跌到没填，按一到激活价就反弹算' : '最高涨到没填，按一到激活价就回落算')
+          : '按' + (short ? '最低跌到 ' : '最高涨到 ') + number(extreme) + ' 算';
+        const summary = element('p', '', intro + assumed + '：在 ' + number(trigger) + ' 平掉 ' + number(result.closed, 3, 0) + ' 个' + side + '，这笔落袋 ');
+        summary.append(element('strong', 'num ' + tone(result.realized), signed(result.realized)), '。');
+        const table = element('table', 'trail-table');
+        table.createTHead().insertRow().append(
+          element('th', '', short ? '最低跌到' : '最高涨到'),
+          element('th', 'right', '平仓价'),
+          element('th', 'right', '这笔落袋'));
+        const body = table.createTBody();
+        const liquidation = Calc.liquidationPrice(before, values.margin / 100);
+        for (const item of Compare.trailRows(before, step, values.fee / 100)) {
+          const row = body.insertRow();
+          row.toggleAttribute('data-chosen', item.chosen);
+          const low = Math.min(activation, item.extreme, item.trigger);
+          const high = Math.max(activation, item.extreme, item.trigger);
+          const burst = liquidation !== null && liquidation >= low && liquidation <= high;
+          const away = Math.abs(item.extreme - activation) / activation * 100;
+          const first = row.insertCell();
+          first.className = 'num';
+          first.textContent = number(item.extreme);
+          if (away >= 0.005) first.append(element('small', '', (short ? ' 低 ' : ' 高 ') + number(away, 0) + '%'));
+          if (item.chosen) first.append(element('small', 'chosen-tag', '按这个算'));
+          const at = row.insertCell();
+          at.className = 'num right';
+          at.textContent = burst ? '先爆仓' : number(item.trigger);
+          at.classList.toggle('loss', burst);
+          const gain = row.insertCell();
+          gain.className = 'num right ' + (burst ? 'loss' : tone(item.realized));
+          gain.textContent = burst ? '—' : signed(item.realized);
+        }
+        detail.replaceChildren(summary, table);
+      });
+    }
+
     function update(edited = true, persist = true) {
       clearTimeout(priceUpdateTimer);
       priceUpdateTimer = undefined;
@@ -1374,15 +1528,16 @@
       const pending = firstInvalid >= 0;
       const run = calculate(values, pending ? parsed.slice(0, firstInvalid) : parsed);
       const failed = run?.failedAt != null;
+      planEndState = run && !failed ? (run.results.at(-1)?.state ?? run.start.state) : null;
       const end = pending ? null : run?.final;
       const hasInvalidInput = Object.values(startInputs).some((input) => input.getAttribute('aria-invalid') === 'true');
       notice('start-error', hasInvalidInput ? '请检查仓位、余额、标记价格和计算设置。'
         : run?.start.liquidated ? '起点已爆仓。' : '');
-      notice('plan-error', pending && !failed && Number.isFinite(mark)
-        ? '请检查第 ' + (firstInvalid + 1) + ' 步的价格和数量。' : '');
+      notice('plan-error', pending && !failed && Number.isFinite(mark) ? planErrorText(firstInvalid) : '');
       renderQuote();
       renderAccount(values, mark);
       renderResults(run, pending, parsed);
+      renderTrailDetails(run, parsed, firstInvalid, values);
       compareData = run ? buildCompare(run, parsed, pending, values.margin / 100) : null;
       if (compareData) {
         if (resetSlider || sliderPrice === null) {
@@ -1686,6 +1841,10 @@
       row.querySelector('[data-field="' + (focusQuantity ? 'quantity' : 'price') + '"]').focus({ preventScroll: true });
     }
     byId('add').addEventListener('click', () => addStep('price'));
+    byId('add-trail').addEventListener('click', () => {
+      const held = planEndState ?? { shortQty: inputNumber(account.shortQty), longQty: inputNumber(account.longQty) };
+      addStep(held.shortQty > 1e-12 || !(held.longQty > 1e-12) ? 'trailShort' : 'trailLong');
+    });
     byId('clear').addEventListener('click', () => {
       steps = [];
       resetSlider = true;
